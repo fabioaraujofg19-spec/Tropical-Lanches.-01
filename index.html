@@ -571,8 +571,18 @@
             <option>Débito</option>
           </select>
         </div>
-        <div id="cliEnderecoWrap">
+        <div id="cliEnderecoWrap" class="space-y-2">
           <input id="cliEndereco" placeholder="Endereço completo (rua, número, bairro)" autocomplete="street-address" class="input-clean w-full px-3.5 py-2.5 text-sm" />
+          <div id="locEntregaBox" class="rounded-xl bg-[#fff8f1] border border-[#7f1d2d]/10 p-3 space-y-2">
+            <p class="text-xs text-[#7a6a5f]"><i class="fa-solid fa-location-dot text-[#c2410c]"></i> <strong class="text-[#7f1d2d]">Localização para o motoboy</strong> — anexe o ponto da sua casa para ele traçar a rota e achar você mais rápido. Só vai com o pedido se você tocar no botão ou pelo endereço que você digitou.</p>
+            <button type="button" id="btnUsarGPS" class="btn-elastic btn-outline w-full px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-crosshairs text-[#c2410c]"></i> Usar minha localização atual</button>
+            <p id="locEntregaStatus" class="text-xs text-[#7a6a5f] hidden"></p>
+            <div id="locEntregaAcoes" class="hidden flex flex-wrap gap-2">
+              <button type="button" id="btnConfirmarPonto" class="btn-elastic btn-accent px-3 py-1.5 text-xs hidden">✓ É aqui, confirmar ponto</button>
+              <a id="linkVerPonto" href="#" target="_blank" rel="noopener" class="btn-elastic btn-outline px-3 py-1.5 text-xs">Ver no mapa</a>
+              <button type="button" id="btnRemoverPonto" class="btn-elastic btn-outline px-3 py-1.5 text-xs text-red-600">Remover localização</button>
+            </div>
+          </div>
         </div>
         <div id="trocoWrap" class="hidden rounded-xl bg-[#fff8f1] border border-[#7f1d2d]/10 p-3 space-y-2">
           <label class="flex items-center justify-between gap-2 text-sm font-semibold">Precisa de troco?
@@ -802,7 +812,7 @@ const TropicalCore = (() => {
     return null;
   }
   function coordsDestino(p) {
-    const c = coordsPedido(p, ['localizacaoCliente', 'destino', 'coordenadasDestino', 'localizacaoDestino']);
+    const c = coordsPedido(p, ['destinoCoords', 'localizacaoCliente', 'destino', 'coordenadasDestino', 'localizacaoDestino']);
     if (c) return c;
     if (p && coordsValidas(p.destinoLat, p.destinoLng)) return { lat: Number(p.destinoLat), lng: Number(p.destinoLng) };
     if (p && coordsValidas(p.clienteLat, p.clienteLng)) return { lat: Number(p.clienteLat), lng: Number(p.clienteLng) };
@@ -1066,13 +1076,17 @@ window.TropicalFirebase = (() => {
   }
   async function gravarPedido(id, doc) {
     const ref = fs.collection('tl_pedidos').doc(id);
-    if (nuvemPedidos.has(id) && !ehAdminFirebase()) {
+    if (!ehAdminFirebase()) {
+      // Sem ADM: primeiro tenta atualizar só o andamento (regras). Se o
+      // documento ainda não existe, é criação: grava inteiro, incluindo
+      // destinoCoords, que nasce com o pedido. Assim, coordenada achada
+      // depois (geocodificação local do motoboy) nunca derruba o envio.
       const parcial = {};
       CAMPOS_ANDAMENTO.forEach((k) => { if (doc[k] !== undefined) parcial[k] = doc[k]; });
       if (Object.keys(parcial).length) {
-        try { await ref.update(parcial); return; }
+        try { await ref.update(parcial); nuvemPedidos.add(id); return; }
         catch (e) { if (!e || e.code !== 'not-found') throw e; }
-      } else return;
+      }
     }
     await ref.set(doc, { merge: true });
     nuvemPedidos.add(id);
@@ -1807,6 +1821,98 @@ $('loginForm').addEventListener('submit', (e) => {
   setTimeout(() => { fecharLogin(); showToast(`Olá, ${nome.split(' ')[0]}! Bom pedido 😎`); }, 720);
 });
 
+/* ============ Localização do destino (GPS ou endereço) ============ */
+let destinoCoordsAtual = null; // {lat,lng,fonte:'gps'|'endereco',precisao?,nome?,confirmado,endBase}
+let locRemovidaPara = '';
+let locDebounce = null, locUltimaBusca = 0, locToken = 0;
+function pintarLocEntrega() {
+  const st = $('locEntregaStatus'), acoes = $('locEntregaAcoes');
+  if (!st || !acoes) return;
+  const c = destinoCoordsAtual;
+  if (!c) { st.classList.add('hidden'); acoes.classList.add('hidden'); acoes.classList.remove('flex'); return; }
+  st.classList.remove('hidden'); acoes.classList.remove('hidden'); acoes.classList.add('flex');
+  $('linkVerPonto').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
+  const btnConf = $('btnConfirmarPonto');
+  if (c.fonte === 'gps') {
+    st.innerHTML = `<span class="font-semibold text-emerald-700">✓ Localização anexada (GPS${c.precisao ? ' ±' + Math.round(c.precisao) + ' m' : ''})</span> — o motoboy traça a rota até aqui.`;
+    btnConf.classList.add('hidden');
+  } else if (c.confirmado) {
+    st.innerHTML = `<span class="font-semibold text-emerald-700">✓ Ponto do endereço confirmado</span>${c.nome ? ' — ' + esc(c.nome.split(',').slice(0, 3).join(',')) : ''}. O motoboy traça a rota até aqui.`;
+    btnConf.classList.add('hidden');
+  } else {
+    st.innerHTML = `<span class="font-semibold text-[#7f1d2d]">Ponto encontrado pelo endereço:</span> ${esc((c.nome || '').split(',').slice(0, 3).join(',') || 'confira no mapa')}. É aqui? Confirme, corrija o endereço ou use o GPS.`;
+    btnConf.classList.remove('hidden');
+  }
+}
+function definirDestinoCoords(c) { destinoCoordsAtual = c; pintarLocEntrega(); }
+function destinoCoordsParaPedido(end) {
+  const c = destinoCoordsAtual;
+  if (!c || !TropicalCore.coordsValidas(c.lat, c.lng)) return null;
+  if (c.fonte === 'endereco' && c.endBase !== end) return null; // endereço mudou depois da busca
+  const out = { lat: Number(c.lat), lng: Number(c.lng), fonte: c.fonte, capturadoEm: new Date().toISOString() };
+  if (c.fonte === 'gps' && Number.isFinite(Number(c.precisao))) out.precisao = Math.round(Number(c.precisao));
+  return out;
+}
+async function buscarPontoDoEndereco() {
+  const end = $('cliEndereco').value.trim();
+  if (modalidadeAtual() !== 'Entrega' || end.length < 8) return;
+  if (destinoCoordsAtual && destinoCoordsAtual.fonte === 'gps') return; // GPS manda
+  if (locRemovidaPara === end) return;
+  if (destinoCoordsAtual && destinoCoordsAtual.endBase === end) return;
+  const espera = Math.max(0, 1100 - (Date.now() - locUltimaBusca)); // Nominatim: ~1 busca/s
+  const token = ++locToken;
+  if (espera) await new Promise(r => setTimeout(r, espera));
+  if (token !== locToken || $('cliEndereco').value.trim() !== end) return;
+  locUltimaBusca = Date.now();
+  const c = await geocodificarEndereco(end);
+  if (token !== locToken || $('cliEndereco').value.trim() !== end) return;
+  if (destinoCoordsAtual && destinoCoordsAtual.fonte === 'gps') return;
+  if (c) definirDestinoCoords({ lat: c.lat, lng: c.lng, fonte: 'endereco', nome: c.nome || '', confirmado: false, endBase: end });
+  else {
+    const st = $('locEntregaStatus');
+    st.classList.remove('hidden');
+    st.textContent = 'Não achei esse endereço no mapa. Sem problema: o pedido vai pelo endereço escrito, ou toque em "Usar minha localização atual".';
+  }
+}
+$('cliEndereco').addEventListener('input', () => {
+  const end = $('cliEndereco').value.trim();
+  if (destinoCoordsAtual && destinoCoordsAtual.fonte === 'endereco' && destinoCoordsAtual.endBase !== end) definirDestinoCoords(null);
+  clearTimeout(locDebounce);
+  locDebounce = setTimeout(buscarPontoDoEndereco, 900);
+});
+$('cliEndereco').addEventListener('blur', buscarPontoDoEndereco);
+$('btnConfirmarPonto').addEventListener('click', () => {
+  if (destinoCoordsAtual) { destinoCoordsAtual.confirmado = true; pintarLocEntrega(); showToast('Ponto confirmado ✓'); }
+});
+$('btnRemoverPonto').addEventListener('click', () => {
+  locRemovidaPara = $('cliEndereco').value.trim();
+  definirDestinoCoords(null);
+  const st = $('locEntregaStatus');
+  st.classList.remove('hidden');
+  st.textContent = 'Localização removida. O motoboy usa só o endereço escrito.';
+});
+$('btnUsarGPS').addEventListener('click', () => {
+  const st = $('locEntregaStatus');
+  st.classList.remove('hidden');
+  if (!navigator.geolocation) { st.textContent = 'Este aparelho não tem GPS no navegador. O pedido segue pelo endereço escrito.'; return; }
+  st.textContent = 'Buscando sua localização… permita o acesso se o aparelho perguntar.';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords || {};
+      if (!TropicalCore.coordsValidas(latitude, longitude)) { st.textContent = 'O GPS respondeu um ponto inválido. O pedido segue pelo endereço escrito.'; return; }
+      locRemovidaPara = '';
+      definirDestinoCoords({ lat: Number(latitude), lng: Number(longitude), fonte: 'gps', precisao: accuracy, confirmado: true, endBase: $('cliEndereco').value.trim() });
+      showToast('Localização anexada ✓');
+    },
+    (erro) => {
+      st.textContent = erro && erro.code === 1
+        ? 'Permissão de localização negada. Sem problema: o pedido segue pelo endereço escrito — confira rua, número e bairro.'
+        : 'Não consegui pegar o GPS agora. Sem problema: o pedido segue pelo endereço escrito.';
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+  );
+});
+
 /* ============ Finalizar pedido ============ */
 $('checkoutForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1848,6 +1954,7 @@ $('checkoutForm').addEventListener('submit', (e) => {
       id: codigo, cliente: nome, tel: mascaraTel(tel), modalidade: mod,
       pagamento: mod === 'Entrega' ? $('cliPagamento').value : 'Pagamento no balcão',
       endereco: mod === 'Entrega' ? end : '', mesa: mesaAtual || null,
+      destinoCoords: mod === 'Entrega' ? destinoCoordsParaPedido(end) : null,
       precisaTroco: ehDinheiro ? precisaTroco : false,
       trocoPara: precisaTroco ? trocoPara : 0,
       trocoValor: precisaTroco ? Math.round((trocoPara - (sub + taxa)) * 100) / 100 : 0,
@@ -1918,7 +2025,7 @@ async function geocodificarEndereco(endereco) {
     }
   } catch (_) {}
   const q = /bonfin/i.test(endereco) ? endereco : `${endereco}, Bonfinópolis, GO, Brasil`;
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`;
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
   try {
@@ -1926,7 +2033,7 @@ async function geocodificarEndereco(endereco) {
     if (!r.ok) throw new Error('Nominatim ' + r.status);
     const j = await r.json();
     if (!Array.isArray(j) || !j.length) return null;
-    const c = { lat: Number(j[0].lat), lng: Number(j[0].lon) };
+    const c = { lat: Number(j[0].lat), lng: Number(j[0].lon), nome: j[0].display_name || '' };
     if (!TropicalCore.coordsValidas(c.lat, c.lng)) return null;
     geocodeCache[chave] = c;
     try {
