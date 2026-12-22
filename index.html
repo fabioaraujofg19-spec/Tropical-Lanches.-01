@@ -918,13 +918,102 @@ const TropicalCore = (() => {
     lng: TROPICAL_LANCHES.lng
   };
 
+  /* Cardápio padrão = cardápio impresso da Tropical (fotos do Fabio em
+     22/12/2026): Pratos Executivos, Porções, Sanduíches, Pizzas, Bebidas,
+     Sucos e Cremes. Pizza: Pequena/Média/Grande (+R$ 0/10/20 sobre a
+     pequena); sabores em verde no impresso são Especial (pequena R$ 45).
+     Suco R$ 10 (Laranja R$ 12), Creme R$ 16 (Açaí R$ 18). Adicionais do
+     executivo e do sanduíche como grupo de opções com preço. */
+  const CARDAPIO_VERSAO_EM = 1797950400000;
+  const DEFAULT_CATEGORIAS = ['Pratos Executivos', 'Porções', 'Sanduíches', 'Pizzas', 'Bebidas', 'Sucos e Cremes'];
   const DEFAULT_PRODUTOS = [
-    { id: 5, nome: 'Jantinha Tropical', desc: 'Montável do seu jeito: feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango. Sem acréscimo.', categoria: 'Pratos', preco: 30, ativo: true, montavel: true, img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=720&q=80' },
-    { id: 1, nome: 'Prato Executivo Contra Filé', desc: 'Arroz, feijão, purê ou batata, tomate e alface.', categoria: 'Pratos', preco: 30, ativo: true, img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=720&q=80' },
-    { id: 2, nome: 'X-Tropical Especial', desc: 'Pão, 2 carnes, bacon, frango, ovo, lombo, salsicha, queijo e batata.', categoria: 'Lanches', preco: 30, ativo: true, img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80' },
-    { id: 3, nome: 'Pizza Tropical (Grande)', desc: 'Mussarela, presunto, frango, calabresa, ervilha e azeitona.', categoria: 'Pizzas', preco: 60, ativo: true, img: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80' },
-    { id: 4, nome: 'Batata c/ Cheddar e Bacon', desc: 'Porção servida em prato aquecido.', categoria: 'Porções', preco: 30, ativo: true, img: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=720&q=80' }
+    {"id": 5, "nome": "Jantinha Tropical", "desc": "Prato executivo: arroz, feijão, purê ou batata, tomate e alface. Montável do seu jeito: feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango. Sem acréscimo.", "categoria": "Pratos Executivos", "preco": 30, "ativo": true, "img": "https://images.unsplash.com/photo-1544025162-d76694265947?w=720&q=80", "_syncEm": 1797950400000, "montavel": true, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Ovo frito", "preco": 2}, {"nome": "Arroz ou feijão", "preco": 10}, {"nome": "Frango ou bife bovino", "preco": 7}, {"nome": "Batata frita ou purê", "preco": 5}, {"nome": "Salada", "preco": 5}]}]},
+    {"id": 101, "nome": "Contra Filé na Chapa", "desc": "Arroz, tropeiro, batata, vinagrete.", "categoria": "Porções", "preco": 100, "ativo": true, "img": "https://images.unsplash.com/photo-1544025162-d76694265947?w=720&q=80", "_syncEm": 1797950400000},
+    {"id": 102, "nome": "Caranha Frita", "desc": "", "categoria": "Porções", "preco": 55, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 103, "nome": "Frango Frito", "desc": "", "categoria": "Porções", "preco": 45, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 104, "nome": "Kibe c/ Catupiry", "desc": "", "categoria": "Porções", "preco": 45, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 105, "nome": "Batata Frita c/ Cheddar e Bacon", "desc": "", "categoria": "Porções", "preco": 30, "ativo": true, "img": "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=720&q=80", "_syncEm": 1797950400000},
+    {"id": 106, "nome": "Omelete", "desc": "Recheios: Carne de Sol, Catupiry, Queijo, Frango c/ Catupiry, Queijo e Presunto.", "categoria": "Porções", "preco": 25, "ativo": true, "img": "", "_syncEm": 1797950400000, "grupos": [{"grupo": "Recheio", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Carne de Sol", "preco": 0}, {"nome": "Catupiry", "preco": 0}, {"nome": "Queijo", "preco": 0}, {"nome": "Frango c/ Catupiry", "preco": 0}, {"nome": "Queijo e Presunto", "preco": 0}]}]},
+    {"id": 201, "nome": "Bauru", "desc": "Pão de forma, mussarela, presunto e tomate.", "categoria": "Sanduíches", "preco": 16, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 202, "nome": "Bauru c/ Frango", "desc": "Pão de forma, frango, mussarela, presunto e tomate.", "categoria": "Sanduíches", "preco": 19, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 203, "nome": "X-Simples", "desc": "Pão, carne, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 18, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 204, "nome": "X-Especial", "desc": "Pão, carne, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 20, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 205, "nome": "X-Bacon Simples", "desc": "Pão, carne, bacon, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 20, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 206, "nome": "X-Bacon Especial", "desc": "Pão, carne, bacon, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 22, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 207, "nome": "X-Dog", "desc": "Pão, salsicha, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 20, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 208, "nome": "X-Rango", "desc": "Pão, carne, salsicha, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 22, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 209, "nome": "X-Tudo", "desc": "Pão, carne, salsicha, bacon, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 24, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 210, "nome": "X-Tudo c/ Frango", "desc": "Pão, frango, salsicha, bacon, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 26, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 211, "nome": "X-Lombo Simples", "desc": "Pão, lombo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 22, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 212, "nome": "X-Lombo Especial", "desc": "Pão, lombo, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 24, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 213, "nome": "X-Frango Simples", "desc": "Pão, frango, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 22, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 214, "nome": "X-Frango Especial", "desc": "Pão, frango, ovo, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 24, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 215, "nome": "X-Tropical", "desc": "Pão, 2 carnes, bacon, frango, ovo, lombo, salsicha, mussarela, presunto, tomate, alface, milho e batata.", "categoria": "Sanduíches", "preco": 30, "ativo": true, "img": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Hambúrguer", "preco": 7}, {"nome": "Frango", "preco": 7}, {"nome": "Ovo", "preco": 2}, {"nome": "Cebola", "preco": 3}, {"nome": "Bacon", "preco": 3}, {"nome": "Salsicha", "preco": 3}, {"nome": "Presunto", "preco": 3}, {"nome": "Mussarela", "preco": 3}, {"nome": "Cheddar", "preco": 3}, {"nome": "Catupiry", "preco": 3}, {"nome": "Abacaxi", "preco": 3}]}]},
+    {"id": 301, "nome": "Pizza Bacon", "desc": "Mussarela, bacon, cebola, tomate, orégano e molho.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 302, "nome": "Pizza Calabresa", "desc": "Mussarela, calabresa, tomate, orégano, cebola e molho.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 303, "nome": "Pizza Presunto", "desc": "Presunto, mussarela, milho, azeitona, tomate, orégano e molho.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 304, "nome": "Pizza Carne de Sol", "desc": "Mussarela, carne de sol, catupiry, tomate, orégano e molho. Sabor especial.", "categoria": "Pizzas", "preco": 45, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 305, "nome": "Pizza Francesa", "desc": "Mussarela, lombinho defumado, creme de leite, ovo, tomate, orégano e molho.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 306, "nome": "Pizza Frango", "desc": "Mussarela, frango, cebola, tomate, orégano e molho.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 307, "nome": "Pizza Frango c/ Catupiry", "desc": "Mussarela, catupiry, frango, tomate, orégano e molho.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 308, "nome": "Pizza Lombinho", "desc": "Mussarela, lombinho, cebola, tomate, azeitona, orégano e molho.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 309, "nome": "Pizza Margherita", "desc": "Mussarela, molho, parmesão, tomate e orégano.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 310, "nome": "Pizza Quatro Queijos", "desc": "Mussarela, provolone, catupiry, parmesão, azeitona, tomate, orégano e molho. Sabor especial.", "categoria": "Pizzas", "preco": 45, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 311, "nome": "Pizza Mussarela", "desc": "Mussarela, molho, tomate e orégano.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 312, "nome": "Pizza A Moda", "desc": "Mussarela, presunto, ervilha, ovo, azeitona, tomate, molho e orégano.", "categoria": "Pizzas", "preco": 40, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 313, "nome": "Pizza Portuguesa", "desc": "Mussarela, presunto, cebola, ervilha, palmito, azeitona, ovo, tomate, molho, cebola e orégano. Sabor especial.", "categoria": "Pizzas", "preco": 45, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 314, "nome": "Pizza Vegetariana", "desc": "Mussarela, palmito, ervilha, azeitona, tomate, molho e orégano. Sabor especial.", "categoria": "Pizzas", "preco": 45, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 315, "nome": "Pizza Tropical", "desc": "Mussarela, presunto, frango, calabresa, ervilha, azeitona, tomate, molho e orégano. Sabor especial.", "categoria": "Pizzas", "preco": 45, "ativo": true, "img": "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=720&q=80", "_syncEm": 1797950400000, "grupos": [{"grupo": "Tamanho", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Pequena", "preco": 0}, {"nome": "Média", "preco": 10}, {"nome": "Grande", "preco": 20}]}]},
+    {"id": 401, "nome": "Coca-Cola 2L", "desc": "Refri 2 litros.", "categoria": "Bebidas", "preco": 14, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 402, "nome": "Fanta ou Sukita 2L", "desc": "Refri 2 litros.", "categoria": "Bebidas", "preco": 12, "ativo": true, "img": "", "_syncEm": 1797950400000, "grupos": [{"grupo": "Sabor", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Fanta", "preco": 0}, {"nome": "Sukita", "preco": 0}]}]},
+    {"id": 403, "nome": "Guaraná Antarctica 2L", "desc": "Refri 2 litros.", "categoria": "Bebidas", "preco": 12, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 404, "nome": "Coca-Cola 1L", "desc": "Refri 1 litro.", "categoria": "Bebidas", "preco": 12, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 405, "nome": "Fanta ou Sukita 1L", "desc": "Refri 1 litro.", "categoria": "Bebidas", "preco": 10, "ativo": true, "img": "", "_syncEm": 1797950400000, "grupos": [{"grupo": "Sabor", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Fanta", "preco": 0}, {"nome": "Sukita", "preco": 0}]}]},
+    {"id": 406, "nome": "Guaraná Antarctica 1L", "desc": "Refri 1 litro.", "categoria": "Bebidas", "preco": 10, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 407, "nome": "Coca-Cola Lata", "desc": "Refri lata.", "categoria": "Bebidas", "preco": 6, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 408, "nome": "Fanta ou Sukita Lata", "desc": "Refri lata.", "categoria": "Bebidas", "preco": 6, "ativo": true, "img": "", "_syncEm": 1797950400000, "grupos": [{"grupo": "Sabor", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Fanta", "preco": 0}, {"nome": "Sukita", "preco": 0}]}]},
+    {"id": 409, "nome": "Guaraná Antarctica Lata", "desc": "Refri lata.", "categoria": "Bebidas", "preco": 6, "ativo": true, "img": "", "_syncEm": 1797950400000},
+    {"id": 501, "nome": "Suco", "desc": "Sabores: Abacaxi, Açaí, Acerola, Caju, Cupuaçu, Goiaba, Maracujá, Morango, Tamarindo, Uva e Laranja.", "categoria": "Sucos e Cremes", "preco": 10, "ativo": true, "img": "", "_syncEm": 1797950400000, "grupos": [{"grupo": "Sabor", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Abacaxi", "preco": 0}, {"nome": "Açaí", "preco": 0}, {"nome": "Acerola", "preco": 0}, {"nome": "Caju", "preco": 0}, {"nome": "Cupuaçu", "preco": 0}, {"nome": "Goiaba", "preco": 0}, {"nome": "Maracujá", "preco": 0}, {"nome": "Morango", "preco": 0}, {"nome": "Tamarindo", "preco": 0}, {"nome": "Uva", "preco": 0}, {"nome": "Laranja", "preco": 2}]}]},
+    {"id": 502, "nome": "Creme", "desc": "Sabores: Abacaxi, Acerola, Caju, Cupuaçu, Goiaba, Maracujá, Morango, Tamarindo, Uva e Açaí.", "categoria": "Sucos e Cremes", "preco": 16, "ativo": true, "img": "", "_syncEm": 1797950400000, "grupos": [{"grupo": "Sabor", "obrigatorio": true, "multiplo": false, "opcoes": [{"nome": "Abacaxi", "preco": 0}, {"nome": "Acerola", "preco": 0}, {"nome": "Caju", "preco": 0}, {"nome": "Cupuaçu", "preco": 0}, {"nome": "Goiaba", "preco": 0}, {"nome": "Maracujá", "preco": 0}, {"nome": "Morango", "preco": 0}, {"nome": "Tamarindo", "preco": 0}, {"nome": "Uva", "preco": 0}, {"nome": "Açaí", "preco": 2}]}]}
   ];
+  /* Aparelho que já tinha o padrão antigo salvo (5 itens de exemplo) ou a
+     nuvem com os 4 itens antigos: o impresso substitui o padrão antigo sem
+     apagar item criado/editado pelo ADM depois desta versão (carimbo maior
+     vence) e sem ressuscitar os itens de exemplo removidos. Lista vazia
+     salva (ADM apagou tudo) continua vazia. */
+  const LEGADO_CARDAPIO = { '1': 'Prato Executivo Contra Filé', '2': 'X-Tropical Especial',
+    '3': 'Pizza Tropical (Grande)', '4': 'Batata c/ Cheddar e Bacon' };
+  function mesclarCardapioPadrao(salvos) {
+    if (!Array.isArray(salvos)) return DEFAULT_PRODUTOS.map((p) => ({ ...p }));
+    if (!salvos.length) return [];
+    const mapa = {};
+    salvos.forEach((p) => {
+      if (!p || typeof p !== 'object' || p.id == null || !p.nome) return;
+      if (LEGADO_CARDAPIO[String(p.id)] === String(p.nome).trim()) return;
+      mapa[String(p.id)] = p;
+    });
+    const ordem = [];
+    DEFAULT_PRODUTOS.forEach((padrao) => {
+      const atual = mapa[String(padrao.id)];
+      if (!atual || Number(atual._syncEm || 0) < CARDAPIO_VERSAO_EM) {
+        const novo = { ...padrao };
+        if (atual) { /* foto própria e visibilidade do ADM sobrevivem */
+          if (String(atual.img || '').startsWith('data:image/')) novo.img = atual.img;
+          ['ativo', 'visivel', 'oculto'].forEach((k) => { if (k in atual) novo[k] = atual[k]; });
+        }
+        mapa[String(padrao.id)] = novo;
+      }
+      ordem.push(String(padrao.id));
+    });
+    Object.keys(mapa).forEach((id) => { if (!ordem.includes(id)) ordem.push(id); });
+    return ordem.map((id) => mapa[id]);
+  }
+  function mesclarCategoriasPadrao(salvas) {
+    const extras = (Array.isArray(salvas) ? salvas : [])
+      .map((c) => String(c || '').trim()).filter(Boolean)
+      .filter((c) => !DEFAULT_CATEGORIAS.some((d) => d.toLowerCase() === c.toLowerCase()));
+    return [...DEFAULT_CATEGORIAS, ...extras];
+  }
 
   function coordsValidas(lat, lng) {
     const la = Number(lat), ln = Number(lng);
@@ -985,15 +1074,14 @@ const TropicalCore = (() => {
       } catch (_) {}
     }
 
-    const produtos = (Array.isArray(raw.produtos) && raw.produtos.length ? raw.produtos : DEFAULT_PRODUTOS)
-      .filter(p => p && typeof p === 'object' && p.nome);
+    const produtos = mesclarCardapioPadrao(raw.produtos);
     return {
       ...raw,
       empresa,
       produtos,
       pedidos: Array.isArray(raw.pedidos) ? raw.pedidos.filter(p => p && typeof p === 'object') : [],
       motoboys: Array.isArray(raw.motoboys) && raw.motoboys.length ? raw.motoboys : [{ id: 1, nome: 'João Silva', user: 'joao', pass: '1234', placa: 'ABC-1D23', ativo: true }],
-      categorias: Array.isArray(raw.categorias) ? raw.categorias.map(c => String(c || '').trim()).filter(Boolean) : []
+      categorias: mesclarCategoriasPadrao(raw.categorias)
     };
   }
 
@@ -3001,6 +3089,60 @@ const OPCOES_JANTINHA = [
   { grupo: 'Acompanhamento', opcoes: ['Purê', 'Batata'] },
   { grupo: 'Carne', opcoes: ['Carne bovina', 'Frango'] }
 ];
+/* Grupos de opções do cardápio impresso (22/12/2026): tamanho da pizza,
+   sabor do suco/creme/refri, recheio do omelete e adicionais com preço.
+   Formato no produto: grupos: [{grupo, obrigatorio, multiplo,
+   opcoes: [{nome, preco}]}] — preco é o acréscimo sobre o preço base.
+   O ADM preserva o campo ao editar (spread do item existente). */
+function gruposProduto(p) {
+  if (!p || !Array.isArray(p.grupos)) return [];
+  return p.grupos.filter(g => g && typeof g === 'object' && g.grupo && Array.isArray(g.opcoes))
+    .map(g => ({ grupo: String(g.grupo).slice(0, 40), obrigatorio: g.obrigatorio === true,
+      multiplo: g.multiplo === true,
+      opcoes: g.opcoes.filter(o => o && o.nome).map(o => ({
+        nome: String(o.nome).slice(0, 60),
+        preco: Math.max(0, parseDinheiroBR(o.preco) || 0) })) }))
+    .filter(g => g.opcoes.length);
+}
+function temEscolhas(p) { return ehMontavel(p) || gruposProduto(p).length > 0; }
+function rotuloOpcao(e, montavel) {
+  const preco = e.preco > 0 ? ` (+${TropicalCore.fmtBRL(e.preco)})` : '';
+  return montavel && !e.grupo.startsWith('Adicionais') ? e.nome : `${e.grupo}: ${e.nome}${preco}`;
+}
+/* Valida as escolhas contra o cardápio atual e recalcula o preço unitário
+   (base + acréscimos). Escolha que não existe mais invalida o item. */
+function validarEscolhas(p, detalheBruto, opcoesLegado) {
+  const detalhe = [];
+  if (ehMontavel(p)) {
+    const nomes = Array.isArray(detalheBruto) && detalheBruto.length
+      ? detalheBruto.filter(e => e && OPCOES_JANTINHA.some(g => g.grupo === e.grupo)).map(e => e.nome)
+      : (Array.isArray(opcoesLegado) ? opcoesLegado : []);
+    for (const g of OPCOES_JANTINHA) {
+      const escolha = g.opcoes.find(o => nomes.includes(o));
+      if (!escolha) return null;
+      detalhe.push({ grupo: g.grupo, nome: escolha, preco: 0 });
+    }
+  }
+  const grupos = gruposProduto(p);
+  const bruto = Array.isArray(detalheBruto) ? detalheBruto : [];
+  for (const g of grupos) {
+    const escolhidas = bruto.filter(e => e && e.grupo === g.grupo);
+    const validas = [];
+    for (const e of escolhidas) {
+      const oficial = g.opcoes.find(o => o.nome === e.nome);
+      if (!oficial) return null;
+      if (!validas.some(v => v.nome === oficial.nome))
+        validas.push({ grupo: g.grupo, nome: oficial.nome, preco: oficial.preco });
+    }
+    if (g.obrigatorio && !validas.length) return null;
+    if (!g.multiplo && validas.length > 1) return null;
+    detalhe.push(...validas);
+  }
+  if (bruto.some(e => e && !grupos.some(g => g.grupo === e.grupo) &&
+      !OPCOES_JANTINHA.some(g => g.grupo === e.grupo))) return null;
+  const preco = Math.round((precoProduto(p) + detalhe.reduce((a, e) => a + e.preco, 0)) * 100) / 100;
+  return { detalhe, opcoes: detalhe.map(e => rotuloOpcao(e, ehMontavel(p))), preco };
+}
 function qtdNoCarrinho(id) {
   return carrinho.filter(i => String(i.id) === String(id)).reduce((a, b) => a + b.qtd, 0);
 }
@@ -3026,20 +3168,17 @@ function restaurarSacola() {
     if (!Number.isFinite(qtdBruta) || qtdBruta <= 0) return; /* qtd corrompida não vira 1 */
     const qtd = Math.min(QTD_MAX_ITEM, qtdBruta);
     if (!qtd) return;
-    let opcoes = Array.isArray(i.opcoes) ? i.opcoes.map(o => String(o).slice(0, 40)).slice(0, 6) : [];
-    if (ehMontavel(p)) {
-      const oficiais = OPCOES_JANTINHA.flatMap(g => g.opcoes);
-      opcoes = opcoes.filter(o => oficiais.includes(o));
-      const gruposOk = OPCOES_JANTINHA.every(g => g.opcoes.some(o => opcoes.includes(o)));
-      if (!gruposOk || opcoes.length !== OPCOES_JANTINHA.length) return; // montagem inválida não volta
-    } else opcoes = [];
+    const escolhas = validarEscolhas(p, i.opcoesDetalhe,
+      Array.isArray(i.opcoes) ? i.opcoes.map(o => String(o).slice(0, 60)) : []);
+    if (!escolhas) return; // montagem/escolha inválida não volta
+    const { detalhe, opcoes } = escolhas;
     const obs = (typeof i.obs === 'string' ? i.obs : '').slice(0, 140);
     const chave = chaveItem(p.id, opcoes, obs);
     const existente = restaurada.find(x => x.chave === chave);
     if (existente) existente.qtd = Math.min(QTD_MAX_ITEM, existente.qtd + qtd);
     else restaurada.push({ chave, id: p.id,
       nome: opcoes.length ? `${p.nome} — ${opcoes.join(', ')}` : p.nome,
-      categoria: p.categoria, preco: precoProduto(p), qtd, opcoes, obs });
+      categoria: p.categoria, preco: escolhas.preco, qtd, opcoes, opcoesDetalhe: detalhe, obs });
   });
   return restaurada;
 }
@@ -3117,7 +3256,8 @@ function renderCardapio() {
     (normalizarTexto(categoriaAtiva) === 'todos' ||
       normalizarTexto(p.categoria || 'Outros') === normalizarTexto(categoriaAtiva)) &&
     (!q || normalizarTexto(p.nome).includes(q) || normalizarTexto(p.desc || '').includes(q) ||
-      normalizarTexto(p.categoria || '').includes(q))
+      normalizarTexto(p.categoria || '').includes(q) ||
+      gruposProduto(p).some(g => g.opcoes.some(o => normalizarTexto(o.nome).includes(q))))
   );
 
   $('produtosLista').innerHTML = filtrados.length ? filtrados.map(p => {
@@ -3125,16 +3265,18 @@ function renderCardapio() {
     return `
     <article class="clean-card overflow-hidden flex flex-col reveal is-visible ${qtd > 0 ? 'card-in-cart' : ''}">
       <div class="relative" style="background:linear-gradient(135deg,#fff1e6,#fde8d7)">
-        <img src="${esc(urlImagemSegura(p.img, 'https://images.unsplash.com/photo-1544025162-d76694265947?w=720&q=80'))}" width="720" height="440" loading="lazy" alt="${esc(p.nome)}" data-detail-id="${esc(p.id)}" onerror="this.style.visibility='hidden'" class="h-44 w-full object-cover cursor-pointer bg-[#fff1e6]" />
+        ${urlImagemSegura(p.img)
+          ? `<img src="${esc(urlImagemSegura(p.img))}" width="720" height="440" loading="lazy" alt="${esc(p.nome)}" data-detail-id="${esc(p.id)}" onerror="this.style.visibility='hidden'" class="h-44 w-full object-cover cursor-pointer bg-[#fff1e6]" />`
+          : `<div data-detail-id="${esc(p.id)}" class="h-44 w-full flex items-center justify-center cursor-pointer text-[#c2410c] font-bold text-lg px-4 text-center">${esc(p.categoria || 'Tropical Lanches')}</div>`}
         ${qtd > 0 ? `<span class="badge-in-cart" aria-label="${qtd} na sacola"><i class="fa-solid fa-bag-shopping"></i> ${qtd}</span>` : ''}
-        ${ehMontavel(p) ? `<span class="badge-montavel">Montável</span>` : ''}
+        ${ehMontavel(p) ? `<span class="badge-montavel">Montável</span>` : gruposProduto(p).length ? `<span class="badge-montavel">Opções</span>` : ''}
       </div>
       <div class="p-4 flex-1 flex flex-col">
         <span class="text-[11px] text-[#c2410c] font-semibold">${esc(p.categoria || 'Outros')}</span>
         <h3 class="font-semibold text-base mt-0.5 cursor-pointer" data-detail-id="${esc(p.id)}">${esc(p.nome)}</h3>
         <p class="text-xs text-[#7a6a5f] mt-1 flex-1">${esc(p.desc || '')}</p>
         <div class="flex items-center justify-between pt-3 mt-3 border-t border-[#7f1d2d]/10">
-          <span class="font-bold text-sm">${TropicalCore.fmtBRL(precoProduto(p))}</span>
+          <span class="font-bold text-sm">${gruposProduto(p).some(g => g.opcoes.some(o => o.preco > 0)) ? 'a partir de ' : ''}${TropicalCore.fmtBRL(precoProduto(p))}</span>
           ${botaoAdicionarHTML(p)}
         </div>
       </div>
@@ -3154,25 +3296,28 @@ $('produtosLista').addEventListener('click', (e) => {
 });
 
 /* ============ Carrinho ============ */
-function adicionarAoCarrinho(p, qtd, opcoes, obs) {
-  const _r = _adicionarAoCarrinhoReal(p, qtd, opcoes, obs);
+function adicionarAoCarrinho(p, qtd, opcoes, obs, opcoesDetalhe) {
+  const _r = _adicionarAoCarrinhoReal(p, qtd, opcoes, obs, opcoesDetalhe);
   if (_r && typeof pularSacolaNav === 'function') pularSacolaNav();
   return _r;
 }
-function _adicionarAoCarrinhoReal(p, qtd, opcoes, obs) {
+function _adicionarAoCarrinhoReal(p, qtd, opcoes, obs, opcoesDetalhe) {
   if (!produtoVendavel(p)) { showToast('Esse item não está disponível agora.'); renderCardapio(); return false; }
+  const escolhas = validarEscolhas(p, opcoesDetalhe, opcoes);
+  if (!escolhas) { showToast('Confira as opções desse item.'); abrirDetalhe(p.id); return false; }
+  opcoes = escolhas.opcoes;
   const chave = chaveItem(p.id, opcoes, obs);
   const existente = carrinho.find(x => x.chave === chave);
-  const nomeItem = opcoes && opcoes.length ? `${p.nome} — ${opcoes.join(', ')}` : p.nome;
+  const nomeItem = opcoes.length ? `${p.nome} — ${opcoes.join(', ')}` : p.nome;
   const qtdPedida = Math.max(1, Math.floor(Number(qtd) || 1));
   if (existente) {
-    existente.preco = precoProduto(p);
+    existente.preco = escolhas.preco;
     existente.qtd = Math.min(QTD_MAX_ITEM, existente.qtd + qtdPedida);
     if (existente.qtd >= QTD_MAX_ITEM) showToast(`Máximo de ${QTD_MAX_ITEM} por item na sacola.`);
   } else {
     carrinho.push({ chave, id: p.id, nome: nomeItem, categoria: p.categoria,
-      preco: precoProduto(p), qtd: Math.min(QTD_MAX_ITEM, qtdPedida),
-      opcoes: opcoes || [], obs: String(obs || '').slice(0, 140) });
+      preco: escolhas.preco, qtd: Math.min(QTD_MAX_ITEM, qtdPedida),
+      opcoes, opcoesDetalhe: escolhas.detalhe, obs: String(obs || '').slice(0, 140) });
   }
   renderCart();
   return true;
@@ -3180,7 +3325,7 @@ function _adicionarAoCarrinhoReal(p, qtd, opcoes, obs) {
 window.addCart = (id, btn) => {
   const p = TropicalCore.loadDB().produtos.find(x => String(x.id) === String(id));
   if (!produtoVendavel(p)) { showToast('Esse item não está disponível agora.'); renderCardapio(); return; }
-  if (ehMontavel(p)) { abrirDetalhe(p.id); return; } // jantinha: monta antes de adicionar
+  if (temEscolhas(p)) { abrirDetalhe(p.id); return; } // monta/escolhe antes de adicionar
   adicionarAoCarrinho(p, 1, [], '');
   showToast(`${p.nome} adicionado à sacola`);
   if (btn) {
@@ -3336,7 +3481,9 @@ function abrirDetalhe(id) {
   const p = TropicalCore.loadDB().produtos.find(x => String(x.id) === String(id));
   if (!produtoVendavel(p)) { showToast('Esse item não está disponível agora.'); renderCardapio(); return; }
   detalheAtual = { produto: p, qtd: 1 };
-  $('detImg').src = urlImagemSegura(p.img, 'https://images.unsplash.com/photo-1544025162-d76694265947?w=720&q=80');
+  const detImgUrl = urlImagemSegura(p.img);
+  $('detImg').style.display = detImgUrl ? '' : 'none';
+  if (detImgUrl) $('detImg').src = detImgUrl;
   $('detImg').alt = p.nome;
   $('detCategoria').textContent = p.categoria || 'Outros';
   $('detNome').textContent = p.nome;
@@ -3345,12 +3492,15 @@ function abrirDetalhe(id) {
   $('detObs').value = '';
   $('detQtd').textContent = '1';
   const box = $('detOpcoes');
-  if (ehMontavel(p)) {
-    box.innerHTML = `<p class="text-xs font-semibold text-[#7f1d2d]">Monte sua jantinha (sem acréscimo) — escolha as três opções:</p>` + OPCOES_JANTINHA.map((g, gi) => `
+  const grupos = gruposDetalhe(p);
+  if (grupos.length) {
+    box.innerHTML = (ehMontavel(p)
+      ? `<p class="text-xs font-semibold text-[#7f1d2d]">Monte sua jantinha (sem acréscimo) — escolha as três opções:</p>` : '')
+      + grupos.map((g, gi) => `
       <div>
-        <div class="text-[11px] font-semibold text-[#7a6a5f] mt-2 mb-1">${esc(g.grupo)}</div>
-        <div class="flex flex-wrap gap-1.5" data-grupo="${gi}">
-          ${g.opcoes.map((o) => `<button type="button" data-opcao="${esc(o)}" aria-pressed="false" class="opcao-pill">${esc(o)}</button>`).join('')}
+        <div class="text-[11px] font-semibold text-[#7a6a5f] mt-2 mb-1">${esc(g.grupo)}${g.obrigatorio ? ' *' : ''}${g.multiplo ? ' (pode marcar vários)' : ''}</div>
+        <div class="flex flex-wrap gap-1.5" data-grupo="${gi}" data-multiplo="${g.multiplo ? '1' : ''}">
+          ${g.opcoes.map((o) => `<button type="button" data-opcao="${esc(o.nome)}" aria-pressed="false" class="opcao-pill">${esc(o.nome)}${o.preco > 0 ? ` +${TropicalCore.fmtBRL(o.preco)}` : ''}</button>`).join('')}
         </div>
       </div>`).join('');
     box.classList.remove('hidden');
@@ -3369,9 +3519,28 @@ function fecharDetalhe() {
   detalheAtual = null;
   atualizarModalAberto();
 }
+function gruposDetalhe(p) {
+  const jantinha = ehMontavel(p)
+    ? OPCOES_JANTINHA.map(g => ({ grupo: g.grupo, obrigatorio: true, multiplo: false,
+        opcoes: g.opcoes.map(nome => ({ nome, preco: 0 })) }))
+    : [];
+  return [...jantinha, ...gruposProduto(p)];
+}
+function escolhasDetalhe() {
+  if (!detalheAtual) return [];
+  return gruposDetalhe(detalheAtual.produto).flatMap((g, gi) => {
+    const box = $('detOpcoes').querySelector(`[data-grupo="${gi}"]`);
+    if (!box) return [];
+    return [...box.querySelectorAll('.opcao-ativa')].map(b => {
+      const oficial = g.opcoes.find(o => o.nome === b.dataset.opcao);
+      return { grupo: g.grupo, nome: b.dataset.opcao, preco: oficial ? oficial.preco : 0 };
+    });
+  });
+}
 function gruposJantinhaFaltando() {
-  if (!detalheAtual || !ehMontavel(detalheAtual.produto)) return [];
-  return OPCOES_JANTINHA.filter((g, gi) => {
+  if (!detalheAtual) return [];
+  return gruposDetalhe(detalheAtual.produto).filter((g, gi) => {
+    if (!g.obrigatorio) return false;
     const grupo = $('detOpcoes').querySelector(`[data-grupo="${gi}"]`);
     return !grupo || !grupo.querySelector('.opcao-ativa');
   }).map(g => g.grupo.toLowerCase());
@@ -3381,11 +3550,16 @@ $('detailOverlay').addEventListener('click', (e) => { if (e.target === $('detail
 $('detOpcoes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-opcao]');
   if (!b) return;
-  b.parentElement.querySelectorAll('[data-opcao]').forEach(x => {
-    x.classList.remove('opcao-ativa'); x.setAttribute('aria-pressed', 'false');
-  });
-  b.classList.add('opcao-ativa');
-  b.setAttribute('aria-pressed', 'true');
+  if (b.parentElement.dataset.multiplo) {
+    b.classList.toggle('opcao-ativa');
+    b.setAttribute('aria-pressed', b.classList.contains('opcao-ativa') ? 'true' : 'false');
+  } else {
+    b.parentElement.querySelectorAll('[data-opcao]').forEach(x => {
+      x.classList.remove('opcao-ativa'); x.setAttribute('aria-pressed', 'false');
+    });
+    b.classList.add('opcao-ativa');
+    b.setAttribute('aria-pressed', 'true');
+  }
   atualizarBotaoDetalhe();
 });
 window.detMudarQtd = (d) => {
@@ -3400,6 +3574,8 @@ function atualizarBotaoDetalhe() {
   const naSacola = qtdNoCarrinho(p.id);
   const btn = $('btnDetAdicionar');
   const faltando = gruposJantinhaFaltando();
+  const precoUnit = precoProduto(p) + escolhasDetalhe().reduce((a, e) => a + e.preco, 0);
+  $('detPreco').textContent = TropicalCore.fmtBRL(precoUnit);
   btn.disabled = faltando.length > 0;
   btn.classList.toggle('btn-in-cart', naSacola > 0 && !faltando.length);
   btn.classList.toggle('btn-accent', naSacola === 0 || faltando.length > 0);
@@ -3407,7 +3583,7 @@ function atualizarBotaoDetalhe() {
     ? `Escolha: ${esc(faltando.join(', '))}`
     : naSacola > 0
     ? `<i class="fa-solid fa-bag-shopping"></i> Na sacola • ${naSacola} — adicionar +${detalheAtual.qtd}`
-    : `<i class="fa-solid fa-plus"></i> Adicionar • ${TropicalCore.fmtBRL(precoProduto(p) * detalheAtual.qtd)}`;
+    : `<i class="fa-solid fa-plus"></i> Adicionar • ${TropicalCore.fmtBRL(precoUnit * detalheAtual.qtd)}`;
   const badge = $('detBadge');
   badge.classList.toggle('hidden', naSacola === 0);
   badge.innerHTML = `<i class="fa-solid fa-bag-shopping"></i> ${naSacola}`;
@@ -3422,12 +3598,9 @@ window.detAdicionar = () => {
   }
   detalheAtual.produto = p;
   const faltando = gruposJantinhaFaltando();
-  if (faltando.length) { showToast(`Escolha ${faltando.join(', ')} para montar a jantinha.`); return; }
-  const opcoes = ehMontavel(p)
-    ? OPCOES_JANTINHA.map((g, gi) =>
-        $('detOpcoes').querySelector(`[data-grupo="${gi}"] .opcao-ativa`)?.dataset.opcao).filter(Boolean)
-    : [];
-  if (!adicionarAoCarrinho(p, detalheAtual.qtd, opcoes, $('detObs').value.trim().slice(0, 140))) return;
+  if (faltando.length) { showToast(`Escolha ${faltando.join(', ')}.`); return; }
+  const detalhe = escolhasDetalhe();
+  if (!adicionarAoCarrinho(p, detalheAtual.qtd, [], $('detObs').value.trim().slice(0, 140), detalhe)) return;
   showToast(`${p.nome} adicionado à sacola`);
   const btn = $('btnDetAdicionar');
   confirmarBotao(btn, 'Adicionado à sacola', 900);
@@ -3628,22 +3801,18 @@ $('checkoutForm').addEventListener('submit', async (e) => {
   itensCongelados.forEach(i => {
     const p = db.produtos.find(x => String(x.id) === String(i.id));
     if (!produtoVendavel(p)) { problemas.push(`"${i.nome}" não está mais disponível e saiu da sacola.`); return; }
-    const precoAtual = precoProduto(p);
+    const escolhas = validarEscolhas(p, i.opcoesDetalhe, i.opcoes);
+    if (!escolhas) {
+      problemas.push(`Confira as opções de "${p.nome}" de novo.`); return;
+    }
+    const precoAtual = escolhas.preco;
     if (Math.abs(precoAtual - i.preco) > 0.001)
       problemas.push(`O preço de "${p.nome}" mudou para ${TropicalCore.fmtBRL(precoAtual)}.`);
-    let opcoes = Array.isArray(i.opcoes) ? i.opcoes : [];
-    if (ehMontavel(p)) {
-      const oficiais = OPCOES_JANTINHA.flatMap(g => g.opcoes);
-      opcoes = opcoes.filter(o => oficiais.includes(o));
-      if (opcoes.length !== OPCOES_JANTINHA.length ||
-          !OPCOES_JANTINHA.every(g => g.opcoes.some(o => opcoes.includes(o)))) {
-        problemas.push(`Monte a jantinha de novo (feijão, acompanhamento e carne).`); return;
-      }
-    } else opcoes = [];
     const qtdBruta = Math.floor(Number(i.qtd));
     if (!Number.isFinite(qtdBruta) || qtdBruta <= 0) return; /* qtd corrompida não vira 1 */
     const qtd = Math.min(QTD_MAX_ITEM, qtdBruta);
-    itensValidos.push({ ...i, opcoes, nome: opcoes.length ? `${p.nome} — ${opcoes.join(', ')}` : p.nome,
+    itensValidos.push({ ...i, opcoes: escolhas.opcoes, opcoesDetalhe: escolhas.detalhe,
+      nome: escolhas.opcoes.length ? `${p.nome} — ${escolhas.opcoes.join(', ')}` : p.nome,
       categoria: p.categoria, preco: precoAtual, qtd });
   });
   if (problemas.length) {
@@ -3684,7 +3853,7 @@ $('checkoutForm').addEventListener('submit', async (e) => {
     // se o aparelho fechar, o envio para a nuvem continua pendente, não some.
     pendenteEnvio: true, pendenteEnvioEm: new Date().toISOString(),
     itens: itensValidos.map(i => ({ id: i.id, nome: i.nome, categoria: i.categoria,
-      preco: i.preco, qtd: i.qtd, opcoes: i.opcoes, obs: i.obs }))
+      preco: i.preco, qtd: i.qtd, opcoes: i.opcoes, opcoesDetalhe: i.opcoesDetalhe || [], obs: i.obs }))
   };
   if (mod.startsWith('Mesa') && mesaAtual) pedido.mesa = mesaAtual; // delivery/retirada: sem campo mesa
   db.pedidos.unshift(pedido);
@@ -4396,11 +4565,13 @@ function sincronizarSacolaComCardapio() {
   carrinho.forEach(i => {
     const p = produtos.find(x => String(x.id) === String(i.id));
     if (!produtoVendavel(p)) { avisos.push(`"${i.nome}" saiu do cardápio e saiu da sacola.`); return; }
-    const preco = precoProduto(p);
-    if (Math.abs(preco - i.preco) > 0.001)
-      avisos.push(`O preço de "${p.nome}" mudou para ${TropicalCore.fmtBRL(preco)}.`);
-    nova.push({ ...i, preco, categoria: p.categoria,
-      nome: (i.opcoes && i.opcoes.length) ? `${p.nome} — ${i.opcoes.join(', ')}` : p.nome });
+    const escolhas = validarEscolhas(p, i.opcoesDetalhe, i.opcoes);
+    if (!escolhas) { avisos.push(`As opções de "${p.nome}" mudaram e o item saiu da sacola.`); return; }
+    if (Math.abs(escolhas.preco - i.preco) > 0.001)
+      avisos.push(`O preço de "${p.nome}" mudou para ${TropicalCore.fmtBRL(escolhas.preco)}.`);
+    nova.push({ ...i, preco: escolhas.preco, categoria: p.categoria,
+      opcoes: escolhas.opcoes, opcoesDetalhe: escolhas.detalhe,
+      nome: escolhas.opcoes.length ? `${p.nome} — ${escolhas.opcoes.join(', ')}` : p.nome });
   });
   if (avisos.length) { carrinho = nova; showToast(avisos.join(' ')); }
 }
