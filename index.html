@@ -447,7 +447,7 @@
     max-height: calc(100dvh - 2rem); overflow-y: auto; -webkit-overflow-scrolling: touch;
   }
   #cartDrawer > div { height: 100dvh; max-height: 100dvh; }
-  #cartItens { min-height: 0; }
+  #cartItens { min-height: 140px; }
   #checkoutForm { overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch;
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
   #btnSubmitPedido { position: sticky; bottom: 0; z-index: 5;
@@ -591,7 +591,7 @@
         <div class="rounded-2xl border border-[#7f1d2d]/10 bg-[#fff8f1] px-3 py-3">
           <div id="etapasVivas" class="etapas-vivas" aria-label="Etapas do pedido"></div>
         </div>
-        <div class="grid sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="rounded-2xl border border-[#7f1d2d]/10 bg-white p-4 flex items-center gap-4">
             <div class="anel-eta" role="img" aria-label="Tempo restante estimado">
               <svg width="104" height="104" viewBox="0 0 104 104">
@@ -675,7 +675,7 @@
         </div>
         <p id="progressoFonte" class="text-[11px] text-[#7a6a5f]"></p>
       </div>
-      <div id="rastreioResult" class="grid sm:grid-cols-4 gap-3 text-sm items-stretch">
+      <div id="rastreioResult" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-sm items-stretch">
         <div class="p-3.5 rounded-xl bg-[#fff8f1] border border-[#7f1d2d]/10">
           <div class="text-xs text-[#7a6a5f]">Status</div>
           <div id="statusPedidoTxt" class="font-bold text-[#c2410c] mt-1">—</div>
@@ -1007,8 +1007,15 @@ const TropicalCore = (() => {
   }
 
   function onSync(cb) {
-    if (CHANNEL) CHANNEL.addEventListener('message', (e) => cb(e.data || {}));
-    window.addEventListener('storage', (e) => { if (e.key === DB_KEY) cb({ origem: 'storage', tipo: 'DB_UPDATED' }); });
+    let ultimoDisparo = 0;
+    const disparar = (dados) => {
+      const agora = Date.now();
+      if (agora - ultimoDisparo < 300) return; /* BroadcastChannel + storage = um disparo só */
+      ultimoDisparo = agora;
+      cb(dados || {});
+    };
+    if (CHANNEL) CHANNEL.addEventListener('message', (e) => disparar(e.data || {}));
+    window.addEventListener('storage', (e) => { if (e.key === DB_KEY) disparar({ origem: 'storage', tipo: 'DB_UPDATED' }); });
   }
 
   function fmtBRL(v) {
@@ -1091,6 +1098,20 @@ const TropicalCore = (() => {
    (Spark gratuito, Firestore southamerica-east1). Coleções do v9:
    tl_pedidos, tl_cardapio, tl_motoboys, tl_config.
 
+   CORREÇÃO 22/12/2026 (erro "login demorou demais" no celular e no link
+   publicado): o SDK compat do CDN (515 KB em 3 arquivos sequenciais) era
+   o gargalo — em rede móvel/visualizador de arquivo ele demorava ou
+   travava a sessão e o selo caía em "sem login". Transporte agora é
+   REST direto (Identity Toolkit + Firestore REST) com fetch e timeout
+   próprio: sem CDN, sem IndexedDB de sessão, funciona igual no https
+   publicado e no arquivo baixado (file://, content://). Ouvintes são
+   polling curto com leitura incremental de pedidos (só o que mudou,
+   para não estourar a cota gratuita); transações usam
+   commit com pré-condição de versão (CAS) do REST, então disputa de corrida continua
+   decidida pela nuvem. Sessão salva só no https; por arquivo entra de
+   novo a cada abertura. Selo de erro/offline/pendente é tocável para
+   tentar de novo na hora.
+
    VARREDURA 21/12/2026 (Agente 4: Firebase/sincronização/segurança) —
    cópia ÚNICA e idêntica nos três painéis e em ferramentas/firebase-sync.js
    (antes cada painel tinha uma versão diferente e divergente):
@@ -1150,7 +1171,6 @@ const FIREBASE_CONFIG = {
   messagingSenderId: '154404668202',
   appId: '1:154404668202:web:189d597903ddc225e6d453'
 };
-const FIREBASE_SDK_VERSAO = '10.14.1';
 const FIREBASE_LOJA_ID = 'tropical-lanches';
 const FIREBASE_ADM_EMAIL = 'tropicallanchesbnf@gmail.com';
 
@@ -1162,11 +1182,10 @@ window.TropicalFirebase = (() => {
   const EXCL_KEY = 'tropical_firebase_excluidos_v1';
   let estado = 'nao-configurado';
   let detalhe = '';
-  let fs = null, auth = null, usuario = null, sessaoRestaurada = false;
-  let ultimoErroAuth = '', authPromise = null, resolverSessao = null;
-  const sessaoPromise = new Promise((ok) => { resolverSessao = ok; });
+  let fs = null, usuario = null, sessaoRestaurada = false;
+  let ultimoErroAuth = '', authPromise = null;
   let timerPush = null, timerRetry = null, empurrando = false, pushPendente = false;
-  let ligandoPromise = null, retryEspera = 15000;
+  let ligandoPromise = null, retryEspera = 8000;
   let primeiroSnapshotPedidos = true, snapshotServidorVisto = false;
   const ouvintes = {}; // chave -> unsubscribe
   // O que a nuvem tem (último snapshot): colecao -> { id: {json, syncEm} }
@@ -1244,7 +1263,11 @@ window.TropicalFirebase = (() => {
     if (cod.includes('unauthorized-domain')) return 'este endereço não está autorizado no Firebase; abra pelo link publicado da loja';
     if (cod.includes('too-many-requests')) return 'muitas tentativas seguidas; espere alguns minutos e tente de novo';
     if (cod.includes('user-disabled')) return 'esta conta foi desativada no Firebase';
-    if (cod.includes('wrong-password') || cod.includes('user-not-found') || cod.includes('invalid-credential') || cod.includes('invalid-login-credentials')) return 'e-mail ou senha do ADM não conferem';
+    if (cod.includes('wrong-password') || cod.includes('user-not-found') || cod.includes('invalid-credential') || cod.includes('invalid-login-credentials') || /EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(msg)) return 'e-mail ou senha do ADM não conferem';
+    if (/OPERATION_NOT_ALLOWED/.test(msg)) return 'o login anônimo está desligado no Firebase (console → Authentication → Sign-in method → Anônimo: ativar)';
+    if (/TOO_MANY_ATTEMPTS/.test(msg)) return 'muitas tentativas seguidas; espere alguns minutos e tente de novo';
+    if (/USER_DISABLED/.test(msg)) return 'esta conta foi desativada no Firebase';
+    if (/INVALID_EMAIL/.test(msg)) return 'e-mail do ADM inválido';
     if (cod.includes('invalid-email')) return 'e-mail do ADM inválido';
     if (/indexeddb|web-storage|storage|persist/i.test(cod + ' ' + msg)) return 'o navegador/visualizador de arquivo bloqueou salvar a sessão; tentei sem salvar — se persistir, abra pelo link publicado (https) no navegador';
     if (/demorou demais/i.test(msg)) return 'o login demorou demais (rede lenta ou visualizador de arquivo travando a sessão); tentando de novo';
@@ -1257,6 +1280,7 @@ window.TropicalFirebase = (() => {
     if (cod === 'not-found') return 'documento não existe mais na nuvem';
     if (cod === 'colisao-codigo') return 'código de pedido já existe na nuvem com outro pedido';
     if (/demorou demais/i.test(String((e && e.message) || ''))) return 'envio demorou demais (rede lenta); fica na fila e confirma no reenvio';
+    if (/failed to fetch|network|load failed/i.test(String((e && e.message) || ''))) return 'sem internet ou rede bloqueando o Firebase; confira o wifi/dados — tentando de novo sozinho';
     return cod || String((e && e.message) || 'erro');
   }
   /* Aviso visível quando a nuvem decide contra a cópia local (disputa de
@@ -1296,8 +1320,10 @@ window.TropicalFirebase = (() => {
       el.id = 'firebaseStatus';
       el.setAttribute('role', 'status');
       el.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9998;font:600 11px/1.3 system-ui,sans-serif;' +
-        'padding:6px 10px;border-radius:999px;background:rgba(20,16,14,.82);color:#fff;pointer-events:none;' +
+        'padding:6px 10px;border-radius:999px;background:rgba(20,16,14,.82);color:#fff;cursor:pointer;' +
         'box-shadow:0 2px 10px rgba(0,0,0,.25);max-width:78vw';
+      el.title = 'Toque para tentar sincronizar agora';
+      el.addEventListener('click', () => { retryEspera = 8000; setEstado('conectando'); ligar().then(() => empurrar()); });
       (document.body || document.documentElement).appendChild(el);
     }
     const rotulos = {
@@ -1308,7 +1334,8 @@ window.TropicalFirebase = (() => {
       'offline': '🟠 Firebase: offline (salva e envia depois)',
       'erro': '🔴 Firebase: erro — ' + (detalhe || 'verifique a configuração')
     };
-    el.textContent = rotulos[estado] || estado;
+    el.textContent = (rotulos[estado] || estado) +
+      ((estado === 'erro' || estado === 'offline' || estado === 'pendente') ? ' · toque p/ tentar' : '');
     const adm = document.getElementById('fbEstadoAdm');
     if (adm) adm.textContent = el.textContent + (usuario && usuario.email ? ' · ADM: ' + usuario.email : '');
   }
@@ -1323,7 +1350,7 @@ window.TropicalFirebase = (() => {
            (matar a promessa aqui ligava duas vezes em paralelo). */
         setEstado(navigator.onLine ? 'erro' : 'offline',
           navigator.onLine ? 'a ligação demorou demais; tentando de novo' : 'sem internet agora');
-      }, 15000);
+      }, 25000);
     }
   }
   function comTimeout(promessa, ms, rotulo) {
@@ -1559,50 +1586,327 @@ window.TropicalFirebase = (() => {
     }, retryEspera);
     retryEspera = Math.min(retryEspera * 2, 60000);
   }
+  /* ---------- transporte REST direto (sem SDK de CDN) ---------- */
+  const SESSAO_KEY = 'tropical_firebase_sessao_v1';
+  let sessao = null; // {uid,email,idToken,refreshToken,exp}
+  function salvarSessao() {
+    usuario = sessao ? { uid: sessao.uid, email: sessao.email || null } : null;
+    if (origemArquivo()) return; // arquivo: sessão só na memória, entra de novo ao abrir
+    try {
+      if (sessao) localStorage.setItem(SESSAO_KEY, JSON.stringify(sessao));
+      else localStorage.removeItem(SESSAO_KEY);
+    } catch (_) {}
+  }
+  function restaurarSessao() {
+    if (sessao || origemArquivo()) return;
+    try {
+      const s = JSON.parse(localStorage.getItem(SESSAO_KEY) || 'null');
+      if (s && s.uid && s.refreshToken) { sessao = s; salvarSessao(); }
+    } catch (_) {}
+  }
+  async function fetchJson(url, opcoes, ms) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms || 12000) : null;
+    try {
+      const r = await fetch(url, { ...(opcoes || {}), signal: ctrl ? ctrl.signal : undefined });
+      const corpo = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const erro = (corpo && corpo.error) || {};
+        const e = new Error(erro.message || ('HTTP ' + r.status));
+        e.httpStatus = r.status;
+        e.code = ({ PERMISSION_DENIED: 'permission-denied', NOT_FOUND: 'not-found',
+          UNAVAILABLE: 'unavailable', DEADLINE_EXCEEDED: 'deadline-exceeded',
+          ALREADY_EXISTS: 'already-exists', ABORTED: 'aborted',
+          FAILED_PRECONDITION: 'failed-precondition', UNAUTHENTICATED: 'unauthenticated',
+          INVALID_ARGUMENT: 'invalid-argument' })[erro.status] || '';
+        throw e;
+      }
+      return corpo;
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('ligação com o Firebase demorou demais');
+      throw e;
+    } finally { if (timer) clearTimeout(timer); }
+  }
+  async function authRest(caminho, corpo) {
+    const cfg = configAtual();
+    return fetchJson('https://identitytoolkit.googleapis.com/v1/' + caminho + '?key=' +
+      encodeURIComponent(cfg.apiKey),
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }, 15000);
+  }
+  function adotarSessao(d, email) {
+    sessao = { uid: d.localId || d.user_id, email: email || d.email || null,
+      idToken: d.idToken || d.id_token, refreshToken: d.refreshToken || d.refresh_token,
+      exp: Date.now() + (Number(d.expiresIn || d.expires_in || 3600) * 1000) };
+    salvarSessao();
+    return usuario;
+  }
+  async function renovarToken() {
+    const cfg = configAtual();
+    const d = await fetchJson('https://securetoken.googleapis.com/v1/token?key=' +
+      encodeURIComponent(cfg.apiKey),
+      { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: sessao.refreshToken }) }, 15000);
+    return adotarSessao({ ...d, localId: d.user_id }, sessao.email);
+  }
+  async function tokenValido() {
+    restaurarSessao();
+    if (!sessao) return null;
+    if (sessao.idToken && sessao.exp > Date.now() + 60000) return sessao.idToken;
+    try { await renovarToken(); return sessao.idToken; }
+    catch (_) { sessao = null; salvarSessao(); return null; }
+  }
   async function garantirAuth() {
-    if (usuario) return usuario;
     if (authPromise) return authPromise;
     authPromise = (async () => {
       try {
-        if (!auth) {
-          ligar(); /* não espera o fim: ligar() espera este login; a sessão resolve antes */
-          await comTimeout(sessaoPromise, 4000, 'sessão').catch(() => {});
-          if (usuario) return usuario;
-        }
-        if (!auth) return null;
-        /* Espera a sessão salva restaurar antes do anônimo: chamar cedo
-           demais devolvia "sem login" e, pior, o anônimo derrubava o ADM. */
-        if (!sessaoRestaurada) await comTimeout(sessaoPromise, 4000, 'sessão').catch(() => {});
-        if (usuario || auth.currentUser) { usuario = usuario || auth.currentUser; return usuario; }
-        const entrar = async () => (await comTimeout(auth.signInAnonymously(), 12000, 'login anônimo')).user;
-        try {
-          /* Abrindo por arquivo (file://, content://) o IndexedDB do
-             visualizador trava/nega a sessão: entra sem salvar (memória).
-             No https salva normalmente (ADM continua logado). */
-          if (origemArquivo() && firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
-            await comTimeout(auth.setPersistence(firebase.auth.Auth.Persistence.NONE), 3000, 'persistência').catch(() => {});
-          }
-          usuario = await entrar();
-        } catch (e1) {
-          if (auth.currentUser) { usuario = auth.currentUser; return usuario; }
-          /* Segunda tentativa sem persistência: cobre navegador que bloqueia
-             armazenamento (aba anônima, WebView) também no https. */
+        if (await tokenValido()) { ultimoErroAuth = ''; return usuario; }
+        let ultimoErro = null;
+        for (let tentativa = 0; tentativa < 2; tentativa++) {
           try {
-            if (firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
-              await comTimeout(auth.setPersistence(firebase.auth.Auth.Persistence.NONE), 3000, 'persistência').catch(() => {});
-            }
-            usuario = await entrar();
-          } catch (e2) {
-            ultimoErroAuth = traduzirErroAuth(e2 && e2.code ? e2 : e1);
-            usuario = null;
-            return null;
+            const d = await authRest('accounts:signUp', { returnSecureToken: true });
+            adotarSessao(d, null);
+            ultimoErroAuth = '';
+            return usuario;
+          } catch (e) {
+            ultimoErro = e;
+            if (tentativa === 0 && navigator.onLine) await new Promise((ok) => setTimeout(ok, 1500));
           }
         }
-        ultimoErroAuth = '';
-        return usuario;
+        ultimoErroAuth = traduzirErroAuth(ultimoErro);
+        return null;
       } finally { authPromise = null; }
     })();
     return authPromise;
+  }
+  async function entrarAdmRest(email, senha) {
+    const d = await authRest('accounts:signInWithPassword',
+      { email, password: senha, returnSecureToken: true });
+    return adotarSessao(d, email);
+  }
+  /* Firestore REST com a mesma cara que o resto do módulo usa:
+     collection().doc().get/set/update/delete/onSnapshot, where(),
+     runTransaction(). Ouvinte = polling curto; pedidos da loja leem
+     só o que mudou desde o último _syncEm (cota gratuita). */
+  function criarFsRest(cfg) {
+    const base = 'https://firestore.googleapis.com/v1/projects/' + cfg.projectId +
+      '/databases/(default)/documents';
+    const nomeDoc = (col, id) => 'projects/' + cfg.projectId +
+      '/databases/(default)/documents/' + col + '/' + id;
+    function codValor(v) {
+      if (v === null || v === undefined) return { nullValue: null };
+      if (typeof v === 'boolean') return { booleanValue: v };
+      if (typeof v === 'number') return Number.isInteger(v)
+        ? { integerValue: String(v) } : { doubleValue: v };
+      if (typeof v === 'string') return { stringValue: v };
+      if (Array.isArray(v)) return { arrayValue: { values: v.map(codValor) } };
+      const fields = {};
+      Object.keys(v).forEach((k) => { fields[k] = codValor(v[k]); });
+      return { mapValue: { fields } };
+    }
+    function decValor(v) {
+      if (!v || typeof v !== 'object') return null;
+      if ('nullValue' in v) return null;
+      if ('booleanValue' in v) return v.booleanValue;
+      if ('integerValue' in v) return Number(v.integerValue);
+      if ('doubleValue' in v) return Number(v.doubleValue);
+      if ('stringValue' in v) return v.stringValue;
+      if ('timestampValue' in v) return v.timestampValue;
+      if ('arrayValue' in v) return ((v.arrayValue || {}).values || []).map(decValor);
+      if ('mapValue' in v) {
+        const out = {};
+        Object.entries((v.mapValue || {}).fields || {}).forEach(([k, x]) => { out[k] = decValor(x); });
+        return out;
+      }
+      return null;
+    }
+    const codCampos = (doc) => {
+      const fields = {};
+      Object.keys(doc || {}).forEach((k) => { fields[k] = codValor(doc[k]); });
+      return fields;
+    };
+    const decDoc = (d) => {
+      const out = {};
+      Object.entries((d && d.fields) || {}).forEach(([k, x]) => { out[k] = decValor(x); });
+      return out;
+    };
+    async function chamar(caminho, opcoes, ms, repetir) {
+      for (let vez = 0; ; vez++) {
+        const token = await tokenValido() || (await garantirAuth(), sessao && sessao.idToken);
+        try {
+          return await fetchJson(base + caminho, { ...(opcoes || {}),
+            headers: { 'Content-Type': 'application/json',
+              ...(token ? { Authorization: 'Bearer ' + token } : {}) } }, ms || 15000);
+        } catch (e) {
+          if (e && e.code === 'unauthenticated' && vez === 0 && sessao) {
+            sessao.exp = 0; continue; // token vencido: renova e repete uma vez
+          }
+          if (repetir && vez === 0 && navigator.onLine &&
+              (!e.code || e.code === 'unavailable' || e.code === 'deadline-exceeded')) {
+            await new Promise((ok) => setTimeout(ok, 1200)); continue;
+          }
+          throw e;
+        }
+      }
+    }
+    function snapDoc(col, id, dados, updateTime) {
+      return { exists: !!dados, id, metadata: { fromCache: false }, _updateTime: updateTime || null,
+        data: () => (dados ? { ...dados } : undefined) };
+    }
+    function refDoc(col, id) {
+      const caminho = '/' + col + '/' + encodeURIComponent(id);
+      return {
+        _col: col, _id: id,
+        async get() {
+          try { const bruto = await chamar(caminho, null, 15000, true);
+            return snapDoc(col, id, decDoc(bruto), bruto.updateTime); }
+          catch (e) { if (e.code === 'not-found') return snapDoc(col, id, null); throw e; }
+        },
+        async set(doc, opcoes) {
+          const mascara = opcoes && opcoes.merge
+            ? '?' + Object.keys(doc).map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&')
+            : '';
+          await chamar(caminho + mascara, { method: 'PATCH',
+            body: JSON.stringify({ name: nomeDoc(col, id), fields: codCampos(doc) }) });
+        },
+        async update(parcial) {
+          const mascara = '?' + Object.keys(parcial)
+            .map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+          try {
+            await chamar(caminho + mascara, { method: 'PATCH',
+              body: JSON.stringify({ name: nomeDoc(col, id), fields: codCampos(parcial) }) });
+          } catch (e) {
+            /* PATCH cria se não existe; andamento de pedido apagado não
+               pode ressuscitar: confirma existência e vira not-found. */
+            if (e.code === 'permission-denied') {
+              const existe = await this.get().catch(() => null);
+              if (existe && !existe.exists)
+                throw Object.assign(new Error('not-found'), { code: 'not-found' });
+            }
+            throw e;
+          }
+        },
+        async delete() { await chamar(caminho, { method: 'DELETE' }); },
+        onSnapshot(ok, erro) { return sondar(async () => ok(await this.get()), erro, 5000); }
+      };
+    }
+    async function listar(col) {
+      const docs = [];
+      let pagina = '';
+      do {
+        const r = await chamar('/' + col + '?pageSize=300' +
+          (pagina ? '&pageToken=' + encodeURIComponent(pagina) : ''), null, 20000, true);
+        (r.documents || []).forEach((d) => docs.push(d));
+        pagina = r.nextPageToken || '';
+      } while (pagina);
+      return docs;
+    }
+    async function consultar(col, campo, operador, valor) {
+      const r = await chamar(':runQuery', { method: 'POST', body: JSON.stringify({
+        structuredQuery: { from: [{ collectionId: col }],
+          where: { fieldFilter: { field: { fieldPath: campo }, op: operador,
+            value: codValor(valor) } } } }) }, 20000, true);
+      return (Array.isArray(r) ? r : []).filter((x) => x.document).map((x) => x.document);
+    }
+    function snapColecao(docs) {
+      return { metadata: { fromCache: false },
+        docs: docs.map((d) => { const dados = decDoc(d);
+          const id = String(dados.id ?? decodeURIComponent(String(d.name).split('/').pop()));
+          return { id, data: () => ({ ...dados }) }; }) };
+    }
+    function sondar(ler, erro, intervalo) {
+      let vivo = true, espera = intervalo, timer = null;
+      const ciclo = async () => {
+        if (!vivo) return;
+        try { await ler(); espera = intervalo; }
+        catch (e) { espera = Math.min(espera * 2, 30000); if (erro) erro(e); }
+        if (vivo) timer = setTimeout(ciclo, espera);
+      };
+      ciclo();
+      return () => { vivo = false; clearTimeout(timer); };
+    }
+    function refColecao(col) {
+      return {
+        doc: (id) => refDoc(col, String(id)),
+        where(campo, _op, valor) {
+          return { onSnapshot: (ok, erro) => sondar(async () =>
+            ok(snapColecao(await consultar(col, campo, 'EQUAL', valor))), erro, 3000) };
+        },
+        onSnapshot(ok, erro) {
+          if (col !== 'tl_pedidos') {
+            return sondar(async () => ok(snapColecao(await listar(col))), erro, 8000);
+          }
+          /* Pedidos: 1ª leitura completa, depois só _syncEm novo
+             (completa de novo a cada minuto p/ perceber exclusões). */
+          const cache = new Map();
+          let marca = 0, ciclos = 0;
+          return sondar(async () => {
+            ciclos++;
+            if (ciclos === 1 || ciclos % 30 === 0) {
+              const docs = await listar(col);
+              cache.clear();
+              docs.forEach((d) => { const dados = decDoc(d);
+                cache.set(String(dados.id ?? decodeURIComponent(String(d.name).split('/').pop())), d);
+                marca = Math.max(marca, Number(dados._syncEm || 0)); });
+            } else {
+              const docs = await consultar(col, '_syncEm', 'GREATER_THAN_OR_EQUAL', marca);
+              docs.forEach((d) => { const dados = decDoc(d);
+                cache.set(String(dados.id ?? decodeURIComponent(String(d.name).split('/').pop())), d);
+                marca = Math.max(marca, Number(dados._syncEm || 0)); });
+            }
+            ok(snapColecao([...cache.values()]));
+          }, erro, 2500);
+        }
+      };
+    }
+    return {
+      collection: refColecao,
+      /* Transação REST com beginTransaction é negada para login de
+         usuário (403): usa commit com pré-condição de versão (CAS) —
+         lê, decide, grava só se ninguém mexeu no meio; se mexeu,
+         relê e decide de novo. Disputa continua decidida pela nuvem. */
+      async runTransaction(fn) {
+        for (let vez = 0; ; vez++) {
+          const lidos = new Map(); // nome -> {exists, updateTime}
+          const escritas = [];
+          const tx = {
+            async get(ref) {
+              const snap = await ref.get();
+              lidos.set(nomeDoc(ref._col, ref._id),
+                { exists: snap.exists, updateTime: snap._updateTime });
+              return snap;
+            },
+            set(ref, doc) {
+              escritas.push({ nome: nomeDoc(ref._col, ref._id),
+                write: { update: { name: nomeDoc(ref._col, ref._id), fields: codCampos(doc) } } });
+            },
+            update(ref, parcial) {
+              escritas.push({ nome: nomeDoc(ref._col, ref._id),
+                write: { update: { name: nomeDoc(ref._col, ref._id), fields: codCampos(parcial) },
+                  updateMask: { fieldPaths: Object.keys(parcial) } } });
+            },
+            delete(ref) {
+              escritas.push({ nome: nomeDoc(ref._col, ref._id),
+                write: { delete: nomeDoc(ref._col, ref._id) } });
+            }
+          };
+          const resultado = await fn(tx);
+          if (!escritas.length) return resultado;
+          const writes = escritas.map(({ nome, write }) => {
+            const lido = lidos.get(nome);
+            if (!lido) return write;
+            return { ...write, currentDocument: lido.exists
+              ? { updateTime: lido.updateTime } : { exists: false } };
+          });
+          try {
+            await chamar(':commit', { method: 'POST', body: JSON.stringify({ writes }) });
+            return resultado;
+          } catch (e) {
+            if ((e.code === 'failed-precondition' || e.code === 'aborted') && vez < 3) continue;
+            throw e;
+          }
+        }
+      }
+    };
   }
   /* Reverte a cópia local para o que a nuvem decidiu (disputa perdida,
      cancelamento, conclusão de outro): a tela para de fingir e o
@@ -1967,7 +2271,9 @@ window.TropicalFirebase = (() => {
           if (col === 'pedidos' && PAPEL === 'cliente' && !ehAdminFirebase() &&
               !pendentes.has(chave)) continue; // cliente não reenvia pedido antigo
           if (col === 'pedidos' && !podeEnviarPedido(id, doc)) continue;
-          if (col === 'pedidos' && PAPEL === 'cliente' && !doc.clienteUid && usuario) doc.clienteUid = usuario.uid;
+          if (col === 'pedidos' && PAPEL === 'cliente' && usuario &&
+              (!doc.clienteUid || (!conhecido && pendentes.has(chave) && doc.clienteUid !== usuario.uid)))
+            doc.clienteUid = usuario.uid;
           try {
             if (col === 'pedidos') {
               const r = await comTimeout(gravarPedido(id, doc), 15000, 'enviar pedido');
@@ -2013,7 +2319,7 @@ window.TropicalFirebase = (() => {
           : (aguardandoSnapshot ? 'aguardando confirmar o que a nuvem tem' : ''));
         agendarRetry();
       } else {
-        retryEspera = 15000;
+        retryEspera = 8000;
         if (!navigator.onLine) setEstado('offline', 'sem internet agora; salva e envia depois');
         else if (snapshotServidorVisto) setEstado('conectado');
         else setEstado('conectando', 'confirmando com o servidor');
@@ -2208,19 +2514,6 @@ window.TropicalFirebase = (() => {
   }
 
   /* ---------- ligação ---------- */
-  function carregarSdk() {
-    const base = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSAO + '/';
-    const arquivos = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
-    return arquivos.reduce((p, arq) => p.then(() => new Promise((ok, falha) => {
-      if (document.querySelector('script[data-fb-sdk="' + arq + '"]')) return ok();
-      const s = document.createElement('script');
-      s.src = base + arq; s.async = false; s.dataset.fbSdk = arq;
-      const timerSdk = setTimeout(() => falha(new Error('Não carregou ' + arq + ' (rede lenta ou bloqueada)')), 10000);
-      s.onload = () => { clearTimeout(timerSdk); ok(); };
-      s.onerror = () => { clearTimeout(timerSdk); s.remove(); falha(new Error('Não carregou ' + arq)); };
-      document.head.appendChild(s);
-    })), Promise.resolve());
-  }
   function ouvir(chave, ref, col, escopoCompleto) {
     if (ouvintes[chave]) return;
     ouvintes[chave] = ref.onSnapshot(
@@ -2249,7 +2542,8 @@ window.TropicalFirebase = (() => {
         if (pendentes.size) agendarPush(); /* snapshot chegou: fila pode andar */
       },
       (e) => {
-        delete ouvintes[chave]; // ouvinte morto se religa no retry
+        /* Polling continua tentando com espera crescente; o snapshot
+           seguinte volta o selo para conectado sozinho. */
         const semLogin = e && e.code === 'permission-denied' && !usuario;
         setEstado(navigator.onLine ? 'erro' : 'offline',
           semLogin ? 'sem login no Firebase: ' + (ultimoErroAuth || 'login anônimo não entrou; tentando de novo')
@@ -2279,39 +2573,9 @@ window.TropicalFirebase = (() => {
       if (!cfg) { setEstado('nao-configurado'); ligandoPromise = null; return false; }
       setEstado('conectando');
       try {
-        if (!window.firebase || !firebase.auth || !firebase.firestore) await carregarSdk();
-        if (!firebase.apps.length) firebase.initializeApp(cfg);
-        auth = firebase.auth();
-        fs = firebase.firestore();
-        if (/^https?:$/.test(location.protocol)) {
-          try { await comTimeout(fs.enablePersistence({ synchronizeTabs: true }), 5000, 'cache offline'); } catch (_) {}
-        }
-        // Espera a sessão salva restaurar ANTES de pensar em login anônimo:
-        // era isso que derrubava o ADM logado a cada abertura.
-        await new Promise((ok) => {
-          let feito = false;
-          const concluir = (u) => {
-            if (!feito) { feito = true; usuario = u; sessaoRestaurada = true; resolverSessao(u); ok(); }
-          };
-          auth.onAuthStateChanged((u) => {
-            const trocou = (usuario && usuario.uid) !== (u && u.uid);
-            usuario = u; pintarStatus();
-            if (!sessaoRestaurada) { concluir(u); return; }
-            if (trocou) {
-              /* Ouvinte "meus pedidos" do uid antigo não pode continuar
-                 registrando a nuvem por cima do uid novo. */
-              Object.keys(ouvintes).forEach((k) => {
-                if (k.startsWith('pedidos-meus-') && (!u || k !== 'pedidos-meus-' + u.uid)) {
-                  try { ouvintes[k](); } catch (_) {}
-                  delete ouvintes[k];
-                  if (PAPEL === 'cliente') nuvemVista.pedidos = false;
-                }
-              });
-              if (u) { ligarOuvintes(); agendarPush(); }
-            }
-          });
-          setTimeout(() => concluir(auth.currentUser), 3000);
-        });
+        if (!fs) fs = criarFsRest(cfg);
+        restaurarSessao();
+        sessaoRestaurada = true;
         await garantirAuth();
         ligarOuvintes();
         if (!usuario) {
@@ -2326,8 +2590,7 @@ window.TropicalFirebase = (() => {
         agendarPush();
         return true;
       } catch (e) {
-        setEstado(navigator.onLine ? 'erro' : 'offline', traduzirErro(e) === 'erro'
-          ? ((e && e.message) || '') : traduzirErro(e));
+        setEstado(navigator.onLine ? 'erro' : 'offline', traduzirErroAuth(e));
         ligandoPromise = null;
         agendarRetry();
         return false;
@@ -2336,7 +2599,7 @@ window.TropicalFirebase = (() => {
     return ligandoPromise;
   }
   window.addEventListener('online', () => {
-    retryEspera = 15000;
+    retryEspera = 8000;
     if (fs) { garantirAuth().then(() => { ligarOuvintes(); agendarPush(); }); }
     else ligar();
   });
@@ -2344,7 +2607,7 @@ window.TropicalFirebase = (() => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && pendentes.size) empurrar();
     if (document.visibilityState === 'visible' && fs && (pendentes.size || estado === 'erro' || estado === 'offline')) {
-      retryEspera = 15000; ligarOuvintes(); agendarPush();
+      retryEspera = 8000; ligarOuvintes(); agendarPush();
     }
   });
   window.addEventListener('pagehide', () => { if (pendentes.size) empurrar(); });
@@ -2386,7 +2649,7 @@ window.TropicalFirebase = (() => {
       '<button type="button" id="fbSalvarCfg" class="btn-elastic btn-accent px-4 py-2 text-sm">Salvar configuração</button>' +
       '<button type="button" id="fbTestar" class="btn-elastic btn-outline px-4 py-2 text-sm">Testar ligação</button>' +
       '<button type="button" id="fbLimparCfg" class="btn-elastic btn-outline px-4 py-2 text-sm">Voltar à configuração padrão</button></div>' +
-      '<div class="grid sm:grid-cols-2 gap-3">' +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
       '<div><label class="text-xs text-[#aeb6c2]">E-mail do ADM no Firebase</label><input id="fbAdminEmail" type="email" autocomplete="username" class="input-clean w-full px-3.5 py-2 text-sm mt-1" placeholder="voce@exemplo.com" /></div>' +
       '<div><label class="text-xs text-[#aeb6c2]">Senha do ADM no Firebase</label><input id="fbAdminSenha" type="password" autocomplete="current-password" class="input-clean w-full px-3.5 py-2 text-sm mt-1" /></div></div>' +
       '<div class="flex flex-wrap gap-2 items-center">' +
@@ -2429,20 +2692,14 @@ window.TropicalFirebase = (() => {
     document.getElementById('fbEntrarAdm').addEventListener('click', async (ev) => {
       const btnEntrar = ev.currentTarget;
       try {
-        if (!auth) await ligar();
-        if (!auth) return msg('Não entrou: sem ligação com o Firebase — ' + (ultimoErroAuth || detalhe || 'verifique a internet e toque em Testar ligação') + '.');
+        if (!fs) await ligar();
         const email = document.getElementById('fbAdminEmail').value.trim().toLowerCase();
         const senha = document.getElementById('fbAdminSenha').value;
         document.getElementById('fbAdminSenha').value = ''; /* senha não fica na tela */
         if (!email || !senha) return msg('Preencha o e-mail e a senha do ADM no Firebase.');
         if (email !== FIREBASE_ADM_EMAIL) return msg('O e-mail do ADM precisa ser ' + FIREBASE_ADM_EMAIL + ' (é o que está nas regras).');
         /* Por arquivo a sessão não fica salva (memória); no https fica. */
-        if (firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
-          await comTimeout(auth.setPersistence(origemArquivo()
-            ? firebase.auth.Auth.Persistence.NONE : firebase.auth.Auth.Persistence.LOCAL),
-            3000, 'persistência').catch(() => {});
-        }
-        usuario = (await comTimeout(auth.signInWithEmailAndPassword(email, senha), 15000, 'login do ADM')).user;
+        await entrarAdmRest(email, senha);
         ultimoErroAuth = '';
         btnEntrar.classList.add('btn-confirmed');
         msg('ADM conectado no Firebase: ' + usuario.email + '. Enviando cardápio, empresa e motoboys…');
@@ -2456,8 +2713,8 @@ window.TropicalFirebase = (() => {
     });
     document.getElementById('fbSairAdm').addEventListener('click', async () => {
       try {
-        if (auth) await auth.signOut();
-        usuario = null; await garantirAuth(); ligarOuvintes(); pintarStatus();
+        sessao = null; salvarSessao();
+        await garantirAuth(); ligarOuvintes(); pintarStatus();
         msg(usuario ? 'Saiu do ADM no Firebase. Pedidos continuam sincronizando; cardápio/empresa só com o ADM dentro.'
                     : 'Saiu do ADM, mas o login anônimo não entrou: ' + (ultimoErroAuth || 'tentando de novo') + '.');
       } catch (e) { msg('Não saiu: ' + traduzirErroAuth(e) + '.'); }
@@ -2564,6 +2821,7 @@ function statusNormalizado(p) { return normalizarTexto(p && p.status); }
 function ehCancelado(p) { return /cancel|recusad|rejeitad/.test(statusNormalizado(p)); }
 function ehEntregue(p) {
   const st = statusNormalizado(p);
+  if (/nao entregue|nao conclu|ausente/.test(st)) return false;
   if (/saiu|caminho/.test(st)) return false;
   return /entrega conclu|concluid|entregue|finalizad/.test(st);
 }
@@ -2754,7 +3012,9 @@ function restaurarSacola() {
     if (!i || typeof i !== 'object') return;
     const p = produtos.find(x => String(x.id) === String(i.id));
     if (!produtoVendavel(p)) return; // sumiu/oculto/preço inválido: não volta
-    const qtd = Math.max(1, Math.min(QTD_MAX_ITEM, Math.floor(Number(i.qtd) || 0)));
+    const qtdBruta = Math.floor(Number(i.qtd));
+    if (!Number.isFinite(qtdBruta) || qtdBruta <= 0) return; /* qtd corrompida não vira 1 */
+    const qtd = Math.min(QTD_MAX_ITEM, qtdBruta);
     if (!qtd) return;
     let opcoes = Array.isArray(i.opcoes) ? i.opcoes.map(o => String(o).slice(0, 40)).slice(0, 6) : [];
     if (ehMontavel(p)) {
@@ -2763,7 +3023,7 @@ function restaurarSacola() {
       const gruposOk = OPCOES_JANTINHA.every(g => g.opcoes.some(o => opcoes.includes(o)));
       if (!gruposOk || opcoes.length !== OPCOES_JANTINHA.length) return; // montagem inválida não volta
     } else opcoes = [];
-    const obs = String(i.obs || '').slice(0, 140);
+    const obs = (typeof i.obs === 'string' ? i.obs : '').slice(0, 140);
     const chave = chaveItem(p.id, opcoes, obs);
     const existente = restaurada.find(x => x.chave === chave);
     if (existente) existente.qtd = Math.min(QTD_MAX_ITEM, existente.qtd + qtd);
@@ -3219,7 +3479,7 @@ function destinoCoordsParaPedido(end) {
   const c = destinoCoordsAtual;
   if (!c || !TropicalCore.coordsValidas(c.lat, c.lng)) return null;
   if (!c.confirmado) return null; // geocodificado/suspeito só vai após confirmar na tela
-  if (c.endBase !== end) return null; // endereço mudou: coordenada velha não vale
+  if (c.fonte !== 'gps' && c.endBase !== end) return null; // GPS vale mesmo se o endereço foi digitado depois
   const out = { lat: Number(c.lat), lng: Number(c.lng), fonte: c.fonte, capturadoEm: new Date().toISOString() };
   if (c.fonte === 'gps' && Number.isFinite(Number(c.precisao))) out.precisao = Math.round(Number(c.precisao));
   return out;
@@ -3253,7 +3513,7 @@ async function buscarPontoDoEndereco() {
 }
 $('cliEndereco').addEventListener('input', () => {
   const end = $('cliEndereco').value.trim();
-  if (destinoCoordsAtual && destinoCoordsAtual.endBase !== end) definirDestinoCoords(null);
+  if (destinoCoordsAtual && destinoCoordsAtual.fonte !== 'gps' && destinoCoordsAtual.endBase !== end) definirDestinoCoords(null);
   clearTimeout(locDebounce);
   locDebounce = setTimeout(buscarPontoDoEndereco, 900);
 });
@@ -3370,7 +3630,9 @@ $('checkoutForm').addEventListener('submit', async (e) => {
         problemas.push(`Monte a jantinha de novo (feijão, acompanhamento e carne).`); return;
       }
     } else opcoes = [];
-    const qtd = Math.max(1, Math.min(QTD_MAX_ITEM, Math.floor(Number(i.qtd) || 0)));
+    const qtdBruta = Math.floor(Number(i.qtd));
+    if (!Number.isFinite(qtdBruta) || qtdBruta <= 0) return; /* qtd corrompida não vira 1 */
+    const qtd = Math.min(QTD_MAX_ITEM, qtdBruta);
     itensValidos.push({ ...i, opcoes, nome: opcoes.length ? `${p.nome} — ${opcoes.join(', ')}` : p.nome,
       categoria: p.categoria, preco: precoAtual, qtd });
   });
@@ -3403,9 +3665,9 @@ $('checkoutForm').addEventListener('submit', async (e) => {
     pagamento, pagamentoDetalhe: textoPagamentoHonesto(mod, pagamento),
     endereco: mod === 'Entrega' ? end : '',
     destinoCoords: mod === 'Entrega' ? destinoCoordsParaPedido(end) : null,
-    precisaTroco: ehDinheiro ? precisaTroco : false,
-    trocoPara: precisaTroco ? trocoPara : 0,
-    trocoValor: precisaTroco ? Math.round((trocoPara - total) * 100) / 100 : 0,
+    precisaTroco: ehDinheiro && precisaTroco && trocoPara > total,
+    trocoPara: (precisaTroco && trocoPara > total) ? trocoPara : 0,
+    trocoValor: (precisaTroco && trocoPara > total) ? Math.round((trocoPara - total) * 100) / 100 : 0,
     subtotal: sub, taxaEntrega: taxa, total,
     status: 'Pedido recebido', motoboy: '', criadoEm: new Date().toISOString(),
     // Pendência registrada no banco local ANTES de qualquer "confirmado":
@@ -3487,6 +3749,7 @@ window.addEventListener('storage', (e) => {
   renderCart(); renderCardapio();
 });
 window.addEventListener('pagehide', () => { salvarSacola(); flushEnvioPendente(); });
+window.addEventListener('online', flushEnvioPendente);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { salvarSacola(); flushEnvioPendente(); }
 });
@@ -3817,7 +4080,9 @@ function pintarRastreioVivo(p) {
   const c = corDoStatus(p.status);
   const { lista, atual, entrega } = etapasDoPedido(p);
   const cancelado = ehCancelado(p);
-  const t = TITULOS_VIVOS.find(x => x.teste.test(statusNormalizado(p)));
+  const t = p.pendenteEnvio
+    ? { titulo: 'Pedido salvo, aguardando envio', texto: 'Ele está neste aparelho e chega à loja sozinho quando a internet voltar. Não precisa pedir de novo.', icone: 'fa-cloud-arrow-up' }
+    : TITULOS_VIVOS.find(x => x.teste.test(statusNormalizado(p)));
   const aviso = $('avisoVivo');
   aviso.style.background = c.fundo; aviso.style.borderColor = c.cor + '66'; aviso.style.color = '#3d2c22';
   $('avisoVivoIcone').style.background = c.cor;
@@ -4005,7 +4270,9 @@ function atualizarMapaRastreio(p) {
   atualizarProgressoRota(p);
 }
 
+let buscaRastreioToken = 0;
 window.buscarPedido = async (opcoes = {}) => {
+  const tokenBusca = ++buscaRastreioToken;
   const cod = $('codigoRastreio').value.trim().toUpperCase();
   const err = $('rastreioErro');
   if (!cod) { err.textContent = 'Informe o código do pedido.'; err.classList.remove('hidden'); return; }
@@ -4017,6 +4284,7 @@ window.buscarPedido = async (opcoes = {}) => {
       .find(m => typeof fb[m] === 'function');
     if (metodo) {
       try { p = await fb[metodo](cod); } catch (_) { p = null; }
+      if (tokenBusca !== buscaRastreioToken) return; /* busca mais nova venceu */
     }
   }
   if (!p) {
@@ -4136,6 +4404,8 @@ TropicalCore.onSync(() => {
 
 function iniciar() {
   carrinho = restaurarSacola();
+  /* Pedido pendente de uma abertura anterior: tenta enviar já */
+  setTimeout(flushEnvioPendente, 1200);
   if (mesaAtual) {
     $('mesaBadge').textContent = `Mesa #${mesaAtual} • Cardápio Digital`;
     const modSel = $('cliModalidade');
