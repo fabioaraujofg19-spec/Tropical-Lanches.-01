@@ -490,8 +490,8 @@
   body.modal-aberto #toast { bottom: auto !important; top: 72px; }
   .opcao-pill[aria-pressed="true"] { background: #7f1d2d; border-color: #7f1d2d; color: #fff; }
   #btnDetAdicionar:disabled { opacity: .55; cursor: not-allowed; }
-  @media (max-width: 640px) {
-    input, select, textarea { font-size: 16px !important; } /* sem zoom do iOS ao focar */
+  @media (max-width: 1024px) {
+    input, select, textarea { font-size: 16px !important; } /* sem zoom do iOS/iPad ao focar */
   }
   </style>
 <style>/* Leaflet 1.9.4 embutido (BSD-2), reaproveitado de Tropical Lanches - Mapa e Rastreio.html *//* Leaflet 1.9.4 embutido (BSD-2) */
@@ -1805,6 +1805,7 @@ window.TropicalFirebase = (() => {
      chave de Maps e foto com esquema perigoso nunca entram/saem daqui. */
   function sanitizarDoc(col, doc) {
     const out = limparDoc(doc || {});
+    delete out._syncServidor; /* carimbo de chegada: só a nuvem grava (transform) */
     Object.keys(out).forEach((k) => { if (CHAVE_SECRETA.test(k)) delete out[k]; });
     if (out.empresa && typeof out.empresa === 'object') {
       Object.keys(out.empresa).forEach((k) => { if (CHAVE_SECRETA.test(k)) delete out.empresa[k]; });
@@ -2096,7 +2097,7 @@ window.TropicalFirebase = (() => {
     if (pendentes.size && estado === 'conectado')
       setEstado('pendente', esperaRegrasNovas() ? detalheRegrasNovas() : '');
     clearTimeout(timerPush);
-    const espera = meta && meta.tipo === 'GPS_UPDATE' ? 1500 : 400;
+    const espera = meta && meta.tipo === 'GPS_UPDATE' ? 800 : 400;
     timerPush = setTimeout(async () => { if (!fs) await ligar(); empurrar(); }, espera);
   }
   function agendarRetry() {
@@ -2232,6 +2233,7 @@ window.TropicalFirebase = (() => {
       if (typeof v === 'number') return Number.isInteger(v)
         ? { integerValue: String(v) } : { doubleValue: v };
       if (typeof v === 'string') return { stringValue: v };
+      if (v && typeof v === 'object' && v.__timestamp) return { timestampValue: v.__timestamp };
       if (Array.isArray(v)) return { arrayValue: { values: v.map(codValor) } };
       const fields = {};
       Object.keys(v).forEach((k) => { fields[k] = codValor(v[k]); });
@@ -2296,21 +2298,27 @@ window.TropicalFirebase = (() => {
           catch (e) { if (e.code === 'not-found') return snapDoc(col, id, null); throw e; }
         },
         async set(doc, opcoes) {
-          const mascara = opcoes && opcoes.merge
-            ? '?' + Object.keys(doc).map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&')
-            : '';
-          await chamar(caminho + mascara, { method: 'PATCH',
-            body: JSON.stringify({ name: nomeDoc(col, id), fields: codCampos(doc) }) });
+          /* Commit com transform: _syncServidor = hora de CHEGADA na nuvem.
+             Pedido feito offline e enviado depois tem _syncEm antigo;
+             sem o carimbo do servidor o polling incremental da cozinha
+             nunca via esse pedido (só na leitura completa, 10 min). */
+          const write = { update: { name: nomeDoc(col, id), fields: codCampos(doc) },
+            updateTransforms: [{ fieldPath: '_syncServidor', setToServerValue: 'REQUEST_TIME' }] };
+          if (opcoes && opcoes.merge) write.updateMask = { fieldPaths: Object.keys(doc) };
+          await chamar(':commit', { method: 'POST', body: JSON.stringify({ writes: [write] }) });
         },
         async update(parcial) {
-          const mascara = '?' + Object.keys(parcial)
-            .map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+          const write = { update: { name: nomeDoc(col, id), fields: codCampos(parcial) },
+            updateMask: { fieldPaths: Object.keys(parcial) },
+            updateTransforms: [{ fieldPath: '_syncServidor', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: true } };
           try {
-            await chamar(caminho + mascara, { method: 'PATCH',
-              body: JSON.stringify({ name: nomeDoc(col, id), fields: codCampos(parcial) }) });
+            await chamar(':commit', { method: 'POST', body: JSON.stringify({ writes: [write] }) });
           } catch (e) {
-            /* PATCH cria se não existe; andamento de pedido apagado não
-               pode ressuscitar: confirma existência e vira not-found. */
+            /* Andamento de pedido apagado não ressuscita: exists:true
+               falha com failed-precondition e vira not-found. */
+            if (e.code === 'failed-precondition')
+              throw Object.assign(new Error('not-found'), { code: 'not-found' });
             if (e.code === 'permission-denied') {
               const existe = await this.get().catch(() => null);
               if (existe && !existe.exists)
@@ -2320,7 +2328,7 @@ window.TropicalFirebase = (() => {
           }
         },
         async delete() { await chamar(caminho, { method: 'DELETE' }); },
-        onSnapshot(ok, erro) { return sondar(async () => ok(await this.get()), erro, 8000); }
+        onSnapshot(ok, erro) { return sondar(async () => ok(await this.get()), erro, 20000); }
       };
     }
     async function listar(col) {
@@ -2348,16 +2356,18 @@ window.TropicalFirebase = (() => {
           return { id, data: () => ({ ...dados }) }; }) };
     }
     function sondar(ler, erro, intervalo) {
-      let vivo = true, espera = intervalo, timer = null;
+      let vivo = true, timer = null;
+      const baseMs = () => (typeof intervalo === 'function' ? intervalo() : intervalo);
+      let espera = baseMs();
       const ciclo = async () => {
         if (!vivo) return;
         /* Aba oculta não sonda: polling ocioso estourava a cota gratuita
            (cardápio inteiro a cada 8s ≈ 21 mil leituras/hora/cliente).
            Ao voltar para a tela, o próximo ciclo lê na hora. */
         if (document.visibilityState === 'hidden') {
-          timer = setTimeout(ciclo, intervalo); return;
+          timer = setTimeout(ciclo, baseMs()); return;
         }
-        try { await ler(); espera = intervalo; }
+        try { await ler(); espera = baseMs(); }
         catch (e) { espera = Math.min(espera * 2, 30000); if (erro) erro(e); }
         if (vivo) timer = setTimeout(ciclo, espera);
       };
@@ -2368,33 +2378,50 @@ window.TropicalFirebase = (() => {
       return {
         doc: (id) => refDoc(col, String(id)),
         where(campo, _op, valor) {
+          /* Cliente: rastreio rápido só com pedido ativo (4s em rota,
+             8s preparando); sem pedido ativo, 30s — cota gratuita. */
+          const intervaloCliente = () => {
+            try {
+              const bruto = localStorage.getItem(TropicalCore.DB_KEY) || '';
+              if (bruto.includes('"Saiu para entrega"') || bruto.includes('"Motoboy a caminho"')) return 4000;
+              if (bruto.includes('"Pedido recebido"') || bruto.includes('"Em preparação"') ||
+                  bruto.includes('"Pedido pronto"')) return 8000;
+            } catch (_) {}
+            return 30000;
+          };
           return { onSnapshot: (ok, erro) => sondar(async () =>
-            ok(snapColecao(await consultar(col, campo, 'EQUAL', valor))), erro, 4000) };
+            ok(snapColecao(await consultar(col, campo, 'EQUAL', valor))), erro, intervaloCliente) };
         },
         onSnapshot(ok, erro) {
-          /* Leitura incremental por _syncEm em TODAS as coleções: 1ª leitura
-             completa, depois só documento alterado depois da marca (>)
-             — cardápio de 48 itens a cada 8s virava ~21 mil leituras/hora
-             por cliente e estourava a cota gratuita do Spark. Leitura
-             completa de novo a cada ~5 min (cardápio/motoboys) ou ~10 min
-             (pedidos) para perceber exclusão sem lápide. */
+          /* Leitura incremental por _syncServidor (chegada na nuvem) em
+             TODAS as coleções: 1ª leitura completa, depois só documento
+             que chegou depois da marca — cardápio de 48 itens a cada 8s
+             virava ~21 mil leituras/hora por cliente e estourava a cota
+             gratuita do Spark. Leitura completa de novo a cada ~10 min
+             para perceber exclusão sem lápide. */
           const cache = new Map();
           let marca = 0, ciclos = 0;
-          const intervalo = col === 'tl_pedidos' ? 2500 : 8000;
-          const completaCada = col === 'tl_pedidos' ? 240 : 38;
+          /* Pedidos da loja: 2,5s (tempo real). Cardápio: 12s (edição aparece em até 12s);
+             motoboys: 30s. Antes tudo a 8s queimava a cota. */
+          const intervalo = col === 'tl_pedidos' ? 2500 : col === 'tl_cardapio' ? 12000 : 30000;
+          const completaCada = col === 'tl_pedidos' ? 240 : 30;
+          const guardar = (d) => { const dados = decDoc(d);
+            cache.set(String(dados.id ?? decodeURIComponent(String(d.name).split('/').pop())), d);
+            const t = Date.parse(dados._syncServidor || '') || 0;
+            if (t) marca = Math.max(marca, Math.min(t, Date.now())); };
           return sondar(async () => {
             ciclos++;
             if (ciclos === 1 || ciclos % completaCada === 0) {
               const docs = await listar(col);
               cache.clear();
-              docs.forEach((d) => { const dados = decDoc(d);
-                cache.set(String(dados.id ?? decodeURIComponent(String(d.name).split('/').pop())), d);
-                marca = Math.max(marca, Math.min(Number(dados._syncEm || 0), Date.now())); });
+              docs.forEach(guardar);
             } else {
-              const docs = await consultar(col, '_syncEm', 'GREATER_THAN', marca);
-              docs.forEach((d) => { const dados = decDoc(d);
-                cache.set(String(dados.id ?? decodeURIComponent(String(d.name).split('/').pop())), d);
-                marca = Math.max(marca, Math.min(Number(dados._syncEm || 0), Date.now())); });
+              /* Marca = chegada no servidor (_syncServidor), NÃO o
+                 _syncEm do aparelho: pedido offline enviado depois e
+                 relógio adiantado não furam mais o polling. */
+              const docs = await consultar(col, '_syncServidor', 'GREATER_THAN',
+                { __timestamp: new Date(marca).toISOString() });
+              docs.forEach(guardar);
             }
             ok(snapColecao([...cache.values()]));
           }, erro, intervalo);
@@ -2402,6 +2429,16 @@ window.TropicalFirebase = (() => {
       };
     }
     return {
+      /* Várias gravações num commit só (1ª subida do cardápio: 48 itens
+         numa requisição, não 48 em fila no 4G lento). */
+      async gravarLote(itens) {
+        for (let i = 0; i < itens.length; i += 100) {
+          const writes = itens.slice(i, i + 100).map(({ col, id, doc }) => ({
+            update: { name: nomeDoc(col, id), fields: codCampos(doc) },
+            updateTransforms: [{ fieldPath: '_syncServidor', setToServerValue: 'REQUEST_TIME' }] }));
+          await chamar(':commit', { method: 'POST', body: JSON.stringify({ writes }) });
+        }
+      },
       collection: refColecao,
       /* Transação REST com beginTransaction é negada para login de
          usuário (403): usa commit com pré-condição de versão (CAS) —
@@ -2420,12 +2457,14 @@ window.TropicalFirebase = (() => {
             },
             set(ref, doc) {
               escritas.push({ nome: nomeDoc(ref._col, ref._id),
-                write: { update: { name: nomeDoc(ref._col, ref._id), fields: codCampos(doc) } } });
+                write: { update: { name: nomeDoc(ref._col, ref._id), fields: codCampos(doc) },
+                  updateTransforms: [{ fieldPath: '_syncServidor', setToServerValue: 'REQUEST_TIME' }] } });
             },
             update(ref, parcial) {
               escritas.push({ nome: nomeDoc(ref._col, ref._id),
                 write: { update: { name: nomeDoc(ref._col, ref._id), fields: codCampos(parcial) },
-                  updateMask: { fieldPaths: Object.keys(parcial) } } });
+                  updateMask: { fieldPaths: Object.keys(parcial) },
+                  updateTransforms: [{ fieldPath: '_syncServidor', setToServerValue: 'REQUEST_TIME' }] } });
             },
             delete(ref) {
               escritas.push({ nome: nomeDoc(ref._col, ref._id),
@@ -2825,20 +2864,17 @@ window.TropicalFirebase = (() => {
         }
       }
 
-      for (const col of ['pedidos', 'produtos', 'motoboys', 'config']) {
-        if (col !== 'pedidos' && PAPEL !== 'admin') continue;
-        const entradas = Object.entries(locais[col]).sort((a, b) =>
-          (pendentes.has(col + ':' + b[0]) ? 1 : 0) - (pendentes.has(col + ':' + a[0]) ? 1 : 0));
-        for (let [id, doc] of entradas) {
+      const loteLoja = [];
+      async function processarEntrada(col, id, doc) {
           const chave = col + ':' + id;
-          if (col !== 'pedidos' && regraNegadaRecente(chave)) continue;
+          if (col !== 'pedidos' && regraNegadaRecente(chave)) return;
           if (excluidos[chave]) {
             if (Number(doc._syncEm || 0) > Number(excluidos[chave] || 0)) {
               /* Recriado/restaurado DEPOIS da exclusão: a lápide cai e o
                  documento sobe (antes ficava pendente para sempre). */
               delete excluidos[chave]; salvarExcluidos();
               if (pendentes.delete('excluir:' + chave)) salvarPendentes();
-            } else continue;
+            } else return;
           }
           const lapide = Number(lapidesNuvem[chave] || 0);
           if (lapide && lapide >= Number(doc._syncEm || 0)) {
@@ -2846,7 +2882,7 @@ window.TropicalFirebase = (() => {
             excluidos[chave] = lapide; salvarExcluidos();
             removerLocal(col, id);
             if (pendentes.delete(chave)) salvarPendentes();
-            continue;
+            return;
           }
           if (!nuvemVista[col] && !(col === 'pedidos' && pendentes.has(chave))) {
             /* Sem o 1º snapshot não dá para saber o que a nuvem tem: enviar
@@ -2855,13 +2891,13 @@ window.TropicalFirebase = (() => {
                é exceção: a transação lê a nuvem antes de gravar, então o
                1º pedido do cliente sobe mesmo se o ouvinte ainda não veio. */
             if (!pendentes.has(chave)) { pendentes.add(chave); salvarPendentes(); }
-            continue;
+            return;
           }
           const conhecido = nuvem[col][id];
           let json = jsonDe(doc);
           if (conhecido && mesmoDoc(conhecido.json, doc)) {
             if (pendentes.delete(chave)) salvarPendentes();
-            continue;
+            return;
           }
           let tLocal = Number(doc._syncEm || (col === 'config' ? Math.max(Number((doc.empresa || {})._syncEm || 0), Number(doc.categoriasSyncEm || 0)) : 0));
           if (conhecido && conhecido.syncEm > tLocal) {
@@ -2885,18 +2921,18 @@ window.TropicalFirebase = (() => {
                 } catch (_) {}
                 if (jsonDe(limparDoc(mesclado)) === conhecido.json) {
                   if (pendentes.delete(chave)) salvarPendentes();
-                  continue;
+                  return;
                 }
                 doc = limparDoc(mesclado); json = jsonDe(doc); tLocal = Number(doc._syncEm || 0);
-              } else continue;
+              } else return;
             } else {
               if (pendentes.delete(chave)) salvarPendentes();
-              continue;
+              return;
             }
           }
           if (col === 'pedidos' && PAPEL === 'cliente' &&
-              !pendentes.has(chave)) continue; // cliente não reenvia pedido antigo
-          if (col === 'pedidos' && !podeEnviarPedido(id, doc)) continue;
+              !pendentes.has(chave)) return; // cliente não reenvia pedido antigo
+          if (col === 'pedidos' && !podeEnviarPedido(id, doc)) return;
           if (col === 'pedidos' && PAPEL === 'cliente' && usuario &&
               (!doc.clienteUid || (!conhecido && pendentes.has(chave) && doc.clienteUid !== usuario.uid)))
             doc.clienteUid = usuario.uid;
@@ -2904,14 +2940,14 @@ window.TropicalFirebase = (() => {
             if (col === 'pedidos') {
               const r = await comTimeout(gravarPedido(id, doc), 15000, 'enviar pedido');
               if (r === 'apagado-na-nuvem') { excluidos[chave] = Date.now(); salvarExcluidos(); removerLocal(col, id); if (pendentes.delete(chave)) salvarPendentes();
-                avisarCorrida('O pedido ' + id + ' foi excluído na nuvem pelo ADM e saiu deste aparelho.', id + ':excluido-nuvem'); continue; }
-              if (r === 'conflito') { if (pendentes.delete(chave)) salvarPendentes(); continue; }
-            } else if (col === 'motoboys' || col === 'config') {
-              /* Substituição completa: campo apagado localmente (senha em
-                 texto antiga, chave de Maps) não fica preso na nuvem. */
-              await comTimeout(fs.collection(COLECOES[col]).doc(id).set(doc), 10000, 'enviar ' + col);
+                avisarCorrida('O pedido ' + id + ' foi excluído na nuvem pelo ADM e saiu deste aparelho.', id + ':excluido-nuvem'); return; }
+              if (r === 'conflito') { if (pendentes.delete(chave)) salvarPendentes(); return; }
             } else {
-              await comTimeout(fs.collection(COLECOES[col]).doc(id).set(doc), 10000, 'enviar ' + col);
+              /* Cardápio/motoboys/config: substituição completa (campo
+                 apagado localmente não fica preso na nuvem), gravada em
+                 LOTE depois do laço — 1ª subida de 48 itens = 1 commit. */
+              loteLoja.push({ col: COLECOES[col], colLocal: col, id, doc, json, tLocal, chave });
+              return;
             }
             nuvem[col][id] = { json, syncEm: tLocal };
             if (col === 'pedidos' && doc.pendenteEnvio) {
@@ -2928,8 +2964,52 @@ window.TropicalFirebase = (() => {
             else falhas.push(chave + ' (' + traduzirErro(e) + ')');
             if (!pendentes.has(chave)) { pendentes.add(chave); salvarPendentes(); }
           }
+      }
+      for (const col of ['pedidos', 'produtos', 'motoboys', 'config']) {
+        if (col !== 'pedidos' && PAPEL !== 'admin') continue;
+        const entradas = Object.entries(locais[col]).sort((a, b) =>
+          (pendentes.has(col + ':' + b[0]) ? 1 : 0) - (pendentes.has(col + ':' + a[0]) ? 1 : 0));
+        if (col === 'pedidos') {
+          /* Pico: até 4 pedidos subindo ao mesmo tempo (cada um com sua
+             transação CAS) — cozinha avançando 12 pedidos não espera
+             12 transações em fila. */
+          let prox = 0;
+          const trabalhador = async () => {
+            while (prox < entradas.length) {
+              const [id, doc] = entradas[prox++];
+              await processarEntrada(col, id, doc);
+            }
+          };
+          await Promise.all(Array.from({ length: Math.min(4, entradas.length) }, trabalhador));
+        } else {
+          for (const [id, doc] of entradas) await processarEntrada(col, id, doc);
         }
       }
+      if (loteLoja.length) {
+        const confirmarLote = (itens) => itens.forEach(({ colLocal, id, json, tLocal, chave }) => {
+          nuvem[colLocal][id] = { json, syncEm: tLocal };
+          if (pendentes.delete(chave)) salvarPendentes();
+          negadasRegra.delete(chave);
+        });
+        try {
+          await comTimeout(fs.gravarLote(loteLoja), 20000, 'enviar dados da loja');
+          confirmarLote(loteLoja);
+        } catch (e) {
+          /* Lote negado/falhou: tenta um a um para isolar o item com
+             problema (regras antigas negam item a item no selo laranja). */
+          for (const item of loteLoja) {
+            try {
+              await comTimeout(fs.collection(item.col).doc(item.id).set(item.doc), 10000, 'enviar ' + item.colLocal);
+              confirmarLote([item]);
+            } catch (e2) {
+              if (erroDeRegra(e2)) marcarNegadaRegra(item.chave);
+              else falhas.push(item.chave + ' (' + traduzirErro(e2) + ')');
+              if (!pendentes.has(item.chave)) { pendentes.add(item.chave); salvarPendentes(); }
+            }
+          }
+        }
+      }
+
       // Pendente de documento que nem existe mais local: limpa a fila.
       for (const chave of [...pendentes]) {
         if (chave.startsWith('excluir:')) continue;
@@ -5140,7 +5220,10 @@ async function rotaOSRM(de, para) {
 const geocodeCache = {};
 async function geocodificarEndereco(endereco) {
   const chave = endereco.trim().toLowerCase();
-  if (geocodeCache[chave]) return geocodeCache[chave];
+  if (geocodeCache[chave]) {
+    if (geocodeCache[chave].falhouEm && Date.now() - geocodeCache[chave].falhouEm < 600000) return null;
+    if (!geocodeCache[chave].falhouEm) return geocodeCache[chave];
+  }
   try {
     const salvo = JSON.parse(localStorage.getItem('tropical_lanches_geocode_v1') || '{}');
     if (salvo[chave] && TropicalCore.coordsValidas(salvo[chave].lat, salvo[chave].lng)) {
@@ -5179,7 +5262,7 @@ async function geocodificarEndereco(endereco) {
     await new Promise(r => setTimeout(r, 1100)); // Nominatim: ~1 busca/s
   }
   try {
-    if (!c) return null;
+    if (!c) { geocodeCache[chave] = { falhouEm: Date.now() }; return null; }
     geocodeCache[chave] = c;
     try {
       const salvo = JSON.parse(localStorage.getItem('tropical_lanches_geocode_v1') || '{}');
@@ -5794,12 +5877,26 @@ function sincronizarSacolaComCardapio() {
   });
   if (avisos.length) { carrinho = nova; showToast(avisos.join(' ')); }
 }
+let assinaturaCardapioSync = '';
 TropicalCore.onSync(() => {
-  sincronizarSacolaComCardapio();
-  renderEmpresa();
+  /* GPS/status do pedido chega a cada poucos segundos: redesenhar as
+     48 fotos do cardápio nisso travava celular fraco. Só redesenha
+     cardápio/empresa/sacola quando produto ou empresa mudaram. */
+  let assinatura = '';
+  try {
+    const dbS = TropicalCore.loadDB();
+    assinatura = (dbS.produtos || []).map((x) =>
+      [x.id, x.preco, x.ativo, x.nome, x.categoria, x._syncEm, String(x.img || '').length].join(':')).join('|') +
+      '#' + JSON.stringify(dbS.empresa || {}) + '#' + (dbS.categorias || []).join(',');
+  } catch (_) {}
+  if (assinatura !== assinaturaCardapioSync) {
+    assinaturaCardapioSync = assinatura;
+    sincronizarSacolaComCardapio();
+    renderEmpresa();
+    renderCardapio();
+    renderCart();
+  }
   renderPedirDeNovo();
-  renderCardapio();
-  renderCart();
   if ($('codigoRastreio').value.trim()) buscarPedido({ silencioso: true });
 });
 
