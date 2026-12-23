@@ -1401,6 +1401,26 @@ const TropicalCore = (() => {
    (Spark gratuito, Firestore southamerica-east1). Coleções do v9:
    tl_pedidos, tl_cardapio, tl_motoboys, tl_config.
 
+   SEMPRE ONLINE SEM LOGIN ADM (ordem do Fabio, 22/12/2026 22:05):
+   "Quero q esse sistema fique sempre online. Sem precisar de login de
+   ADM. Nao será mais necessário fazer login." A sincronização usa só o
+   login anônimo automático para tudo: cliente, cozinha/ADM e motoboy
+   abrem já online; edição/exclusão de cardápio, empresa e motoboys
+   sobe sozinha, sem login; a fila nunca aguarda login. O ITEM 1
+   (fechar leitura com contas de equipe) fica SUPERADO por esta ordem.
+   Mitigação aceita pelo Fabio: os painéis internos (cozinha/motoboy)
+   são só do dono/equipe — não divulgar os links; o link público é só
+   o do cliente (QR das mesas). Risco aceito: quem tiver o link/acesso
+   anônimo lê e escreve pela API. Login local do painel (senha do ADM)
+   e do motoboy (nome/senha) continuam como estão — saiu só o login
+   ADM do Firebase. Para o anônimo gravar cardápio/empresa/motoboys/
+   exclusões, as regras novas de ferramentas/firestore.rules precisam
+   ser publicadas no console (passo único); com as regras antigas o
+   app funciona sem travar e o selo laranja diz que falta publicar as
+   regras — nunca pede login. Sessão de e-mail salva de antes: se o
+   token ainda vale, é usada em silêncio; se não renova, cai para o
+   anônimo sozinha, sem prender a fila.
+
    CORREÇÃO 22/12/2026 (erro "login demorou demais" no celular e no link
    publicado): o SDK compat do CDN (515 KB em 3 arquivos sequenciais) era
    o gargalo — em rede móvel/visualizador de arquivo ele demorava ou
@@ -1420,7 +1440,7 @@ const TropicalCore = (() => {
    só registrava pedidos, o empurrar pulava cardápio/empresa/motoboys sem
    ADM e o selo dizia "conectado" verde. Agora toda alteração de
    cardápio/empresa/motoboy entra na fila persistente, o selo diz
-   "aguardando login ADM" com o caminho (Empresa → Banco de dados), um
+   selo laranja com o caminho (Empresa → Banco de dados), um
    aviso aparece ao salvar sem login, edição antiga já presa é detectada
    comparando com a nuvem e sobe sozinha ao logar. Sessão do ADM fica
    salva também por arquivo (localStorage, como o banco local já ficava),
@@ -1470,18 +1490,10 @@ const TropicalCore = (() => {
    - Senha de motoboy só como hash com sal (com reserva sem
      crypto.subtle); PIN do ADM nunca sobe; demo joao/1234 não sobe.
 
-   ITEM 1 (22/12/2026) — fechar a leitura de pedidos na nuvem:
-   cozinha e cada motoboy ganham conta própria no Firebase (equipe).
-   Com as regras novas (ferramentas/firestore.rules) publicadas:
-   ADM/cozinha listam todos os pedidos; motoboy logado como equipe só
-   lista os dele (motoboyAuthUid = UID dele) + os disponíveis
-   (disponivelMotoboy) e só o próprio cadastro (authUid); cliente só
-   os dele; anônimo não lista nada (buscar um pedido pelo código
-   continua valendo — o código é o segredo). Cozinha não grava
-   cardápio/empresa/motoboys nem exclui. Sem conta da equipe, o
-   comportamento é o de antes (lista tudo) e, se as regras novas
-   negarem, o selo diz para entrar com a conta da equipe. App novo
-   com regras antigas continua subindo status (fallback clássico).
+   ITEM 1 (22/12/2026) — SUPERADO na mesma noite pela ordem "sempre
+   online sem login ADM" acima: contas de equipe, consultas escopadas
+   e login de equipe foram removidos. Cliente continua ouvindo só os
+   pedidos dele (menos download/cota); cozinha e motoboy listam tudo.
    Sem configuração válida, tudo funciona só neste aparelho.
    ===================================================================== */
 const FIREBASE_CONFIG = {
@@ -1493,8 +1505,6 @@ const FIREBASE_CONFIG = {
   appId: '1:154404668202:web:189d597903ddc225e6d453'
 };
 const FIREBASE_LOJA_ID = 'tropical-lanches';
-const FIREBASE_ADM_EMAIL = 'tropicallanchesbnf@gmail.com';
-const FIREBASE_COZINHA_EMAIL = 'cozinha@tropicallanchesbnf.com';
 
 window.TropicalFirebase = (() => {
   const PAPEL = window.TROPICAL_PAPEL || 'cliente'; // cliente | admin | motoboy
@@ -1547,67 +1557,48 @@ window.TropicalFirebase = (() => {
       }
     } catch (_) {}
   }
-  const ehAdminFirebase = () => !!(usuario && usuario.email === FIREBASE_ADM_EMAIL);
-  const ehCozinhaFirebase = () => !!(usuario && usuario.email === FIREBASE_COZINHA_EMAIL);
-  /* Motoboy da equipe: conta de e-mail própria no painel do motoboy (quem
-     decide se ele pode ler é a lista ehMotoboy() das regras). */
-  const ehMotoboyEquipe = () => PAPEL === 'motoboy' && !!(usuario && usuario.email) &&
-    !ehAdminFirebase() && !ehCozinhaFirebase();
-  const ehEquipeFirebase = () => ehAdminFirebase() || ehCozinhaFirebase() || ehMotoboyEquipe();
-  /* Leitura negada pelas regras novas sem conta da equipe (ou com conta
-     fora da lista): o selo precisa dizer o caminho, não um erro genérico. */
-  let leituraNegadaEquipe = false;
+  /* Sem login ADM: quem grava cardápio/empresa/motoboys/exclusões é o
+     PAINEL da cozinha/ADM (papel local), com o login anônimo automático.
+     Se as regras antigas ainda estiverem publicadas, a nuvem nega essas
+     gravações: isso NÃO é erro vermelho nem pedido de login — é o selo
+     laranja "aguardando publicar as regras novas (passo único)"; o resto
+     (pedidos) continua subindo e, publicadas as regras, a fila zera
+     sozinha (toque no selo força a tentativa na hora). */
+  let leituraNegadaRegras = false;
   /* Regras antigas negaram os campos novos e o fallback clássico já subiu
-     este estado do pedido: não repetir a tentativa idêntica a cada retry
-     (a nuvem nunca confirma o campo, o snapshot volta sem ele e o envio
-     entrava em loop). Muda o estado (status/dono) ou o login, tenta de novo. */
+     este estado do pedido: não repetir a tentativa idêntica a cada retry. */
   const fallbackClassicoFeito = new Set();
   const chaveFallback = (id, doc) => id + '|' + (doc.status || '') + '|' +
     (doc.motoboyId || '') + '|' + (doc.motoboyAuthUid || '') + '|' +
     String(doc.disponivelMotoboy);
-  const DETALHE_EQUIPE = () => ehEquipeFirebase()
-    ? 'a conta da equipe entrou, mas a nuvem negou a leitura: confira se o e-mail está na lista ehMotoboy() das regras (e o UID no cadastro do motoboy)'
-    : (PAPEL === 'motoboy'
-      ? 'entre com a conta da equipe para ler os pedidos na nuvem: caixa "Conta da equipe (Firebase)" nesta tela'
-      : 'entre com a conta da equipe para ler os pedidos na nuvem: Empresa → Banco de dados → entrar como ADM ou cozinha');
-  /* Escopos de leitura parcial (motoboy: meus/disponíveis/cadastro):
-     snapshot de um escopo nunca apaga o que veio do outro. */
+  /* Escopos de leitura parcial (cliente: só os pedidos dele): snapshot
+     de um escopo nunca apaga o que veio do outro. */
   const escoposNuvem = { pedidos: {}, motoboys: {} };
-  /* Fila com dado que só o ADM logado grava na nuvem (cardápio, empresa,
-     motoboys, exclusões): o selo precisa dizer isso, nunca "conectado".
-     Sessão salva com e-mail de ADM mas token velho/revogado também cai
-     aqui: a nuvem nega (permission-denied), e isso NÃO é erro vermelho
-     genérico nem motivo para repetir a tentativa a cada ciclo — é
-     "aguardando login ADM", laranja, com o caminho. Ao entrar como ADM
-     de verdade, a fila sobe sozinha e o selo volta verde. */
-  const negadasAdm = new Map(); // chave da fila -> {ts, uid} da negação
-  let forcarEnvioAdm = false; // toque no selo: tenta de novo na hora
-  const chaveExigeAdm = (c) => /^(produtos|motoboys|config|excluir):/.test(c);
-  const pendentesAdm = () => [...pendentes].filter(chaveExigeAdm);
-  const esperaLoginAdm = () => PAPEL === 'admin' && pendentesAdm().length > 0 &&
-    (!ehAdminFirebase() || pendentesAdm().some((c) => negadasAdm.has(c)));
-  function detalheLoginAdm() {
-    const p = pendentesAdm();
+  const DETALHE_REGRAS = 'as regras do Firestore ainda são as antigas: publicar as regras novas no console (passo único, sem login) libera a sincronização completa';
+  const negadasRegra = new Map(); // chave da fila -> {ts, uid} da negação
+  let forcarEnvio = false; // toque no selo: tenta de novo na hora
+  const chaveDadoLoja = (c) => /^(produtos|motoboys|config|excluir):/.test(c);
+  const pendentesLoja = () => [...pendentes].filter(chaveDadoLoja);
+  const esperaRegrasNovas = () => pendentesLoja().some((c) => negadasRegra.has(c));
+  function detalheRegrasNovas() {
+    const p = pendentesLoja();
     const temExclusao = p.some((c) => c.startsWith('excluir:'));
     const temOutro = p.some((c) => !c.startsWith('excluir:'));
-    const negou = ehAdminFirebase() && p.some((c) => negadasAdm.has(c));
     return (temExclusao
-      ? 'exclusão aguardando login ADM' + (temOutro ? ' (e cardápio/empresa)' : '')
-      : 'cardápio/empresa aguardando login ADM') +
-      ' — Empresa → Banco de dados → Entrar como ADM' +
-      (negou ? ' (a nuvem negou com a sessão atual; se já entrou, saia e entre de novo)'
-             : ' (sobe sozinho ao entrar)');
+      ? 'exclusão aguardando as regras novas do Firebase' + (temOutro ? ' (e cardápio/empresa)' : '')
+      : 'cardápio/empresa aguardando as regras novas do Firebase') +
+      ' — publicar as regras novas no console é o passo único (sem login); depois sobe sozinho';
   }
-  /* Negada há pouco com este login: não martela a nuvem a cada snapshot;
-     tenta de novo ao trocar de login, ao tocar no selo ou em 5 min. */
-  const admNegadaRecente = (chave) => {
-    if (forcarEnvioAdm) return false;
-    const n = negadasAdm.get(chave);
-    return !!(n && n.uid === (usuario && usuario.uid) && Date.now() - n.ts < 5 * 60 * 1000);
+  /* Negada há pouco: não martela a nuvem a cada snapshot; tenta de novo
+     ao tocar no selo ou em 5 min (tempo de publicar as regras). */
+  const regraNegadaRecente = (chave) => {
+    if (forcarEnvio) return false;
+    const nn = negadasRegra.get(chave);
+    return !!(nn && nn.uid === (usuario && usuario.uid) && Date.now() - nn.ts < 5 * 60 * 1000);
   };
-  const marcarNegadaAdm = (chave) =>
-    negadasAdm.set(chave, { ts: Date.now(), uid: usuario && usuario.uid });
-  const erroDeLoginAdm = (e) => e && (e.code === 'permission-denied' || e.code === 'unauthenticated');
+  const marcarNegadaRegra = (chave) =>
+    negadasRegra.set(chave, { ts: Date.now(), uid: usuario && usuario.uid });
+  const erroDeRegra = (e) => e && (e.code === 'permission-denied' || e.code === 'unauthenticated');
   const CAMPOS_ANDAMENTO = ['status', 'atualizadoEm', '_syncEm', 'historico', 'motoboyId', 'motoboyNome',
     'motoboy', 'motoboyFoto', 'aceitoEm', 'coletadoEm', 'saiuEm', 'entregueEm', 'entreguePor', 'entreguePorId',
     'preparandoEm', 'prontoEm', 'canceladoEm', 'destinoCoords',
@@ -1649,19 +1640,19 @@ window.TropicalFirebase = (() => {
     if (cod.includes('unauthorized-domain')) return 'este endereço não está autorizado no Firebase; abra pelo link publicado da loja';
     if (cod.includes('too-many-requests')) return 'muitas tentativas seguidas; espere alguns minutos e tente de novo';
     if (cod.includes('user-disabled')) return 'esta conta foi desativada no Firebase';
-    if (cod.includes('wrong-password') || cod.includes('user-not-found') || cod.includes('invalid-credential') || cod.includes('invalid-login-credentials') || /EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(msg)) return 'e-mail ou senha da conta da equipe não conferem';
+    if (cod.includes('wrong-password') || cod.includes('user-not-found') || cod.includes('invalid-credential') || cod.includes('invalid-login-credentials') || /EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(msg)) return 'e-mail ou senha não conferem';
     if (/OPERATION_NOT_ALLOWED/.test(msg)) return 'o login anônimo está desligado no Firebase (console → Authentication → Sign-in method → Anônimo: ativar)';
     if (/TOO_MANY_ATTEMPTS/.test(msg)) return 'muitas tentativas seguidas; espere alguns minutos e tente de novo';
     if (/USER_DISABLED/.test(msg)) return 'esta conta foi desativada no Firebase';
-    if (/INVALID_EMAIL/.test(msg)) return 'e-mail da conta da equipe inválido';
-    if (cod.includes('invalid-email')) return 'e-mail da conta da equipe inválido';
+    if (/INVALID_EMAIL/.test(msg)) return 'e-mail inválido';
+    if (cod.includes('invalid-email')) return 'e-mail inválido';
     if (/indexeddb|web-storage|storage|persist/i.test(cod + ' ' + msg)) return 'o navegador/visualizador de arquivo bloqueou salvar a sessão; tentei sem salvar — se persistir, abra pelo link publicado (https) no navegador';
     if (/demorou demais/i.test(msg)) return 'o login demorou demais (rede lenta ou visualizador de arquivo travando a sessão); tentando de novo';
     return 'login não entrou' + (cod ? ' (' + cod + ')' : '') + '; tentando de novo';
   }
   function traduzirErro(e) {
     const cod = String((e && e.code) || '');
-    if (cod === 'permission-denied') return 'a nuvem negou (regra do Firestore ou sem login de ADM para este dado)';
+    if (cod === 'permission-denied') return 'a nuvem negou (regras do Firestore ainda antigas — publicar as regras novas no console, passo único, sem login)';
     if (cod === 'unavailable' || cod === 'deadline-exceeded') return 'nuvem indisponível agora (rede); fica na fila e reenvia';
     if (cod === 'not-found') return 'documento não existe mais na nuvem';
     if (cod === 'colisao-codigo') return 'código de pedido já existe na nuvem com outro pedido';
@@ -1722,16 +1713,16 @@ window.TropicalFirebase = (() => {
       /* Selo fixo não pode cobrir o último botão da tela (390px): reserva
          espaço no rodapé. No cliente ele já fica acima da ilha inferior. */
       if (PAPEL !== 'cliente' && document.body) document.body.style.paddingBottom = '88px';
-      el.addEventListener('click', () => { retryEspera = 8000; forcarEnvioAdm = true; setEstado('conectando'); ligar().then(() => empurrar()); });
+      el.addEventListener('click', () => { retryEspera = 8000; forcarEnvio = true; setEstado('conectando'); ligar().then(() => empurrar()); });
       (document.body || document.documentElement).appendChild(el);
     }
     const rotulos = {
       'nao-configurado': '⚪ Firebase: não configurado (só neste aparelho)',
       'conectando': '🟡 Firebase: conectando…',
-      'conectado': usuario ? '🟢 Firebase: conectado'
-        : '🟠 Firebase: sem login — pedido não sobe até o login entrar',
-      'pendente': esperaLoginAdm()
-        ? '🟠 Firebase: ' + detalheLoginAdm() + ' (' + txtPendentes() + ')'
+      'conectado': usuario ? '🟢 Firebase: conectado (sempre online, sem login)'
+        : '🟠 Firebase: ligação automática ainda não entrou — tentando de novo',
+      'pendente': esperaRegrasNovas()
+        ? '🟠 Firebase: ' + detalheRegrasNovas() + ' (' + txtPendentes() + ')'
         : '🟠 Firebase: ' + txtPendentes() + ' aguardando envio' +
           (detalhe ? ' — ' + detalhe : ''),
       'offline': '🟠 Firebase: offline (salva e envia depois)',
@@ -1740,7 +1731,7 @@ window.TropicalFirebase = (() => {
     el.textContent = (rotulos[estado] || estado) +
       ((estado === 'erro' || estado === 'offline' || estado === 'pendente') ? ' · toque p/ tentar' : '');
     const adm = document.getElementById('fbEstadoAdm');
-    if (adm) adm.textContent = el.textContent + (usuario && usuario.email ? ' · equipe: ' + usuario.email : '');
+    if (adm) adm.textContent = el.textContent;
   }
   let timerConectando = null;
   function setEstado(novo, det) {
@@ -1914,61 +1905,17 @@ window.TropicalFirebase = (() => {
     return p && p.motoboyId !== undefined && p.motoboyId !== null && p.motoboyId !== ''
       ? String(p.motoboyId) : null;
   }
-  /* Transições do ITEM 1 num pedido que mudou neste aparelho:
-     - cliente nunca sobe disponivelMotoboy/motoboyAuthUid;
-     - cozinha/ADM: pronto + delivery + sem dono = disponível para os
-       motoboys; atribuir grava o authUid do cadastro e sai do disponível;
-       saiu/entregue/cancelado (e qualquer outro estado) sai do disponível;
-     - motoboy da equipe dono/aceitando: grava o UID dele e sai do
-       disponível. Sem conta da equipe, não carimba UID anônimo. */
+  /* Campos de equipe do item 1 (motoboyAuthUid/disponivelMotoboy) não
+     nascem mais: sem login de equipe, a lista de corridas é a mesma
+     para cozinha e motoboy. Documento antigo com esses campos continua
+     válido; eles só não são mais carimbados. */
   function transicaoPedido(r, antesRec, db) {
     if (!r) return;
-    if (PAPEL === 'cliente' && !ehAdminFirebase()) {
-      delete r.disponivelMotoboy; delete r.motoboyAuthUid; return;
-    }
-    const dono = donoLocalId(r);
-    if (PAPEL === 'admin') {
-      if (dono) {
-        const cad = ((db && db.motoboys) || []).find((m) => String(m.id) === dono);
-        if (cad && cad.authUid) r.motoboyAuthUid = String(cad.authUid);
-        else if (antesRec && donoLocalId(antesRec) !== dono) {
-          delete r.motoboyAuthUid;
-          if (ehEquipeFirebase()) avisarCorrida('Este motoboy ainda não tem o UID Firebase no cadastro (Empresa → Motoboys → Editar): sem ele, o pedido não aparece na lista dele.',
-            'sem-authuid-' + dono + '-' + Math.floor(Date.now() / 60000));
-        }
-        r.disponivelMotoboy = false;
-      } else {
-        if (antesRec && donoLocalId(antesRec)) delete r.motoboyAuthUid;
-        if (STATUS_PRONTO.includes(r.status) && ehDeliveryPedido(r) && !r.entregaBalcao)
-          r.disponivelMotoboy = true;
-        else if ((antesRec && antesRec.disponivelMotoboy === true) ||
-            STATUS_FORA_DISPONIVEL.includes(r.status))
-          r.disponivelMotoboy = false; /* saiu do disponível */
-        else delete r.disponivelMotoboy; /* recebido/preparação: campo nem nasce */
-      }
-      return;
-    }
-    if (PAPEL === 'motoboy') {
-      const meu = motoboySessaoId();
-      const souDono = !!(meu && (dono === meu ||
-        (r.entreguePorId != null && String(r.entreguePorId) === meu)));
-      if (souDono && ehEquipeFirebase() && usuario) {
-        r.motoboyAuthUid = usuario.uid; r.disponivelMotoboy = false;
-      } else if (souDono || STATUS_FORA_DISPONIVEL.includes(r.status)) {
-        r.disponivelMotoboy = false;
-      }
-    }
+    if (PAPEL === 'cliente') { delete r.disponivelMotoboy; delete r.motoboyAuthUid; }
   }
-  /* Mesma transição no documento que vai subir (garante mesmo se a mudança
-     foi feita antes do login da equipe ou veio de backup). */
   function prepararDocPedido(doc, db) {
     if (!doc) return doc;
-    if (PAPEL === 'cliente' && !ehAdminFirebase()) {
-      delete doc.disponivelMotoboy; delete doc.motoboyAuthUid; return doc;
-    }
-    if (!db) { try { db = TropicalCore.loadDB(); } catch (_) {} }
-    const local = db && (db.pedidos || []).find((x) => String(x.id) === String(doc.id));
-    transicaoPedido(doc, local || null, db);
+    if (PAPEL === 'cliente') { delete doc.disponivelMotoboy; delete doc.motoboyAuthUid; }
     return doc;
   }
   TropicalCore.saveDB = function (db, meta) {
@@ -1990,7 +1937,7 @@ window.TropicalFirebase = (() => {
             /* Alteração entra na fila persistente na hora: sem isso, edição
                de cardápio sem login ADM sumia em silêncio (selo verde). */
             pendentes.add(col + ':' + String(r.id));
-            if (col !== 'pedidos') mexeuDadoAdm = true;
+            if (col !== 'pedidos') mexeuDadoAdm = true; /* sobe sozinho, sem login */
           }
           if (col === 'pedidos' && PAPEL === 'cliente' && !r.clienteUid && usuario) r.clienteUid = usuario.uid;
         });
@@ -2044,10 +1991,6 @@ window.TropicalFirebase = (() => {
         });
       });
       salvarPendentes();
-      if (mexeuDadoAdm && PAPEL === 'admin' && !ehAdminFirebase()) {
-        avisarCorrida('Alteração salva neste aparelho, mas ainda NÃO subiu para o cliente: falta entrar como ADM no Firebase (Empresa → Banco de dados → Entrar como ADM). Ao entrar, sobe sozinha.',
-          'adm-sem-login-' + Math.floor(Date.now() / 60000));
-      }
     } catch (_) {}
     const resultado = saveOriginal(db, meta);
     if (resultado === false) {
@@ -2111,17 +2054,12 @@ window.TropicalFirebase = (() => {
       const doc = sanitizarDoc('pedidos', p);
       const dono = donoLocalId(doc);
       const cad = dono && (db.motoboys || []).find((m) => String(m.id) === dono);
-      const precisaMigracao =
-        (PAPEL === 'admin' && STATUS_PRONTO.includes(doc.status) && ehDeliveryPedido(doc) &&
-          !dono && !doc.entregaBalcao && doc.disponivelMotoboy !== true) ||
-        (PAPEL === 'admin' && dono && cad && cad.authUid && doc.motoboyAuthUid !== String(cad.authUid)) ||
-        (ehMotoboyEquipe() && usuario && dono && motoboySessaoId() === dono &&
-          doc.motoboyAuthUid !== usuario.uid);
+      const precisaMigracao = false;
       pedidos[String(p.id)] = (pendentes.has('pedidos:' + String(p.id)) || precisaMigracao ||
         PAPEL === 'cliente') ? prepararDocPedido(doc, db) : doc;
     });
     (db.produtos || []).forEach((p) => { if (p && p.id != null) produtos[String(p.id)] = sanitizarDoc('produtos', p); });
-    if (ehAdminFirebase()) {
+    if (PAPEL === 'admin') {
       for (const m of (db.motoboys || [])) {
         if (m && m.id != null && !ehDemo(m)) motoboys[String(m.id)] = await docMotoboy(m);
       }
@@ -2139,15 +2077,15 @@ window.TropicalFirebase = (() => {
     catch (_) { return null; }
   }
   function podeEnviarPedido(id, doc) {
-    if (ehAdminFirebase() || ehCozinhaFirebase()) return true;
+    if (PAPEL === 'admin') return true;
     if (pendentes.has('pedidos:' + id)) return true;
     if (PAPEL === 'cliente') return !!(usuario && doc.clienteUid === usuario.uid);
     if (PAPEL === 'motoboy') {
       const meu = motoboySessaoId();
       if (meu && (String(doc.motoboyId || '') === meu || String(doc.entreguePorId || '') === meu)) return true;
-      return !!(ehMotoboyEquipe() && usuario && doc.motoboyAuthUid === usuario.uid);
+      return false;
     }
-    return true; // admin anônimo: status da cozinha (regras antigas)
+    return true;
   }
 
   /* ---------- push (local → nuvem), só o que mudou e é mais novo ---------- */
@@ -2156,7 +2094,7 @@ window.TropicalFirebase = (() => {
     /* Indicador honesto: com item na fila, não é "conectado" até a nuvem
        confirmar — wifi caindo no meio do status aparece na hora. */
     if (pendentes.size && estado === 'conectado')
-      setEstado('pendente', esperaLoginAdm() ? detalheLoginAdm() : '');
+      setEstado('pendente', esperaRegrasNovas() ? detalheRegrasNovas() : '');
     clearTimeout(timerPush);
     const espera = meta && meta.tipo === 'GPS_UPDATE' ? 1500 : 400;
     timerPush = setTimeout(async () => { if (!fs) await ligar(); empurrar(); }, espera);
@@ -2256,12 +2194,10 @@ window.TropicalFirebase = (() => {
         if (await tokenValido()) { ultimoErroAuth = ''; return usuario; }
         restaurarSessao();
         if (sessao && sessao.email) {
-          /* Sessão da equipe salva e o token não renovou agora (rede):
-             NUNCA trocar por login anônimo — era assim que o painel
-             "parecia ADM" e a nuvem negava a exclusão/cardápio. Mantém
-             a sessão; o selo diz para entrar de novo se a nuvem negar. */
-          ultimoErroAuth = 'sessão da equipe salva, mas o token não renovou agora; tentando de novo';
-          return usuario;
+          /* Sessão de e-mail salva de antes e o token não renovou: cai
+             para o login anônimo automático — sem login ADM, a fila
+             nunca fica presa esperando alguém entrar. */
+          sessao = null; salvarSessao();
         }
         let ultimoErro = null;
         for (let tentativa = 0; tentativa < 2; tentativa++) {
@@ -2280,47 +2216,6 @@ window.TropicalFirebase = (() => {
       } finally { authPromise = null; }
     })();
     return authPromise;
-  }
-  async function entrarEquipe(email, senha) {
-    const d = await authRest('accounts:signInWithPassword',
-      { email: String(email || '').trim().toLowerCase(), password: senha, returnSecureToken: true });
-    adotarSessao(d, String(email || '').trim().toLowerCase());
-    ultimoErroAuth = ''; leituraNegadaEquipe = false;
-    negadasAdm.clear(); forcarEnvioAdm = true; /* login novo: fila do ADM sobe já */
-    religaOuvintesEquipe(); /* troca de login: ouvintes no escopo novo */
-    return usuario;
-  }
-  const entrarAdmRest = entrarEquipe; /* nome antigo mantido */
-  /* Troca de login (entrar/sair da equipe): desliga os ouvintes de
-     pedidos/motoboys e religa no escopo do novo login. Cardápio/config
-     são leitura pública e continuam. */
-  function religaOuvintesEquipe() {
-    Object.keys(ouvintes).forEach((chave) => {
-      if (chave === 'config' || chave === 'produtos') return;
-      try { ouvintes[chave](); } catch (_) {}
-      delete ouvintes[chave];
-    });
-    fallbackClassicoFeito.clear();
-    escoposNuvem.pedidos = {}; escoposNuvem.motoboys = {};
-    nuvem.pedidos = {}; nuvem.motoboys = {};
-    if (ehMotoboyEquipe()) {
-      try {
-        const db = TropicalCore.loadDB();
-        const meu = motoboySessaoId();
-        const antes = (db.pedidos || []).length;
-        db.pedidos = (db.pedidos || []).filter((p) =>
-          pendentes.has('pedidos:' + String(p.id)) ||
-          !!(meu && (String(p.motoboyId || '') === meu ||
-            String(p.entreguePorId || '') === meu)));
-        if ((db.pedidos || []).length !== antes) {
-          localStorage.setItem(TropicalCore.DB_KEY, JSON.stringify(db));
-          if (canal) canal.postMessage({ origem: 'firebase', tipo: 'DB_UPDATED', ts: Date.now() });
-        }
-      } catch (_) {}
-    }
-    nuvemVista.pedidos = false; nuvemVista.motoboys = false;
-    primeiroSnapshotPedidos = true;
-    if (fs) { ligarOuvintes(); agendarPush(); }
   }
   /* Firestore REST com a mesma cara que o resto do módulo usa:
      collection().doc().get/set/update/delete/onSnapshot, where(),
@@ -2598,7 +2493,7 @@ window.TropicalFirebase = (() => {
 
     /* Cliente só CRIA o pedido dele (transação criar-se-não-existe): se já
        existe na nuvem, não toca em status/GPS/motoboy. */
-    if (PAPEL === 'cliente' && !ehAdminFirebase()) {
+    if (PAPEL === 'cliente') {
       const criarSeNaoExiste = async (ler, gravar, lerConfig, gravarParcial) => {
         /* Excluído pelo ADM enquanto este aparelho retentava o envio
            (ack perdido no 4G): a lápide na config, lida na mesma
@@ -2678,7 +2573,7 @@ window.TropicalFirebase = (() => {
       || k === 'motoboyLat' || k === 'motoboyLng');
     const mudouAndamento = ['status', 'motoboyId', 'coletadoEm', 'saiuEm', 'entregueEm', 'entreguePorId', 'canceladoEm', 'historico']
       .some((k) => jsonDe(doc[k]) !== jsonDe(conhecidoDoc[k]));
-    /* Edição completa (itens/total) só do ADM logado; andamento vai parcial. */
+    /* Edição completa (itens/total) só do painel ADM; andamento vai parcial. */
     const soAndamento = Object.keys(doc).every((k) =>
       CAMPOS_ANDAMENTO.includes(k) || jsonDe(doc[k]) === jsonDe(conhecidoDoc[k]));
 
@@ -2713,10 +2608,6 @@ window.TropicalFirebase = (() => {
         if (PAPEL === 'motoboy') return { motivo: 'dono-outro', atual };
         if (PAPEL === 'admin' && donoAtual !== donoConhecido) return { motivo: 'dono-outro', atual };
       }
-      if (PAPEL === 'motoboy' && atual.motoboyAuthUid && doc.motoboyAuthUid &&
-          atual.motoboyAuthUid !== doc.motoboyAuthUid) {
-        return { motivo: 'dono-outro', atual };
-      }
       if (donoAtual && !donoDoc && PAPEL === 'motoboy') {
         delete parcial.motoboyId; delete parcial.motoboyNome;
         delete parcial.motoboy; delete parcial.motoboyFoto;
@@ -2749,7 +2640,7 @@ window.TropicalFirebase = (() => {
       }
     }
 
-    if (conhecido && (soAndamento || !ehAdminFirebase())) {
+    if (conhecido && (soAndamento || PAPEL !== 'admin')) {
       if (!Object.keys(parcial).length) return undefined;
       /* GPS puro vai direto (barato, com guarda); aceitar/atribuir/coletar/
          sair/concluir/cancelar vão em TRANSAÇÃO nos três papéis que mexem
@@ -2781,10 +2672,6 @@ window.TropicalFirebase = (() => {
           const donoConhecido = donoDe(conhecidoDoc), donoDoc = donoDe(doc);
           if (donoConhecido && donoDoc && donoConhecido !== donoDoc && PAPEL === 'motoboy') {
             return reverterLocalParaNuvem(id, conhecidoDoc, 'dono-outro');
-          }
-          if (atual.motoboyAuthUid && doc.motoboyAuthUid &&
-              atual.motoboyAuthUid !== doc.motoboyAuthUid && PAPEL === 'motoboy') {
-            return reverterLocalParaNuvem(id, atual, 'dono-outro');
           }
           await gravarParcialComFallback();
           return undefined;
@@ -2825,7 +2712,7 @@ window.TropicalFirebase = (() => {
         if (!snap.exists) { tx.set(ref, doc); resultado = 'criado'; return; }
         const atual = snap.data() || {};
         const mesmoPedido = String(atual.criadoEm || '') === String(doc.criadoEm || '');
-        if (!mesmoPedido && !ehAdminFirebase()) {
+        if (!mesmoPedido && PAPEL !== 'admin') {
           throw Object.assign(new Error('código de pedido já existe na nuvem'), { code: 'colisao-codigo' });
         }
         resultado = decidirAndamento(atual);
@@ -2854,14 +2741,14 @@ window.TropicalFirebase = (() => {
     const falhas = [];
     try {
       await garantirAuth();
-      if (!usuario) throw Object.assign(new Error('sem login no Firebase: ' +
+      if (!usuario) throw Object.assign(new Error('ligação automática com o Firebase não entrou: ' +
         (ultimoErroAuth || 'login anônimo não entrou; tentando de novo')), { code: 'sem-login' });
       const locais = await docsLocais();
       const COLECOES = { pedidos: 'tl_pedidos', produtos: 'tl_cardapio', motoboys: 'tl_motoboys', config: 'tl_config' };
       /* Edição feita antes desta correção (ou em outra abertura sem login)
          não estava na fila: compara com a nuvem e registra o que falta
          subir, para o selo dizer a verdade e o login despejar tudo. */
-      if (PAPEL === 'admin' && !ehAdminFirebase()) {
+      if (PAPEL === 'admin') {
         ['produtos', 'motoboys', 'config'].forEach((col) => {
           if (!nuvemVista[col]) return;
           Object.entries(locais[col]).forEach(([id, doc]) => {
@@ -2875,7 +2762,7 @@ window.TropicalFirebase = (() => {
         salvarPendentes();
       }
 
-      // Exclusões pendentes: só o ADM logado apaga na nuvem.
+      // Exclusões pendentes: só o painel ADM apaga na nuvem (sem login).
       const lapidesParaGravar = [];
       for (const chave of [...pendentes]) {
         if (!chave.startsWith('excluir:')) continue;
@@ -2889,19 +2776,19 @@ window.TropicalFirebase = (() => {
         if (nuvemVista[col] && !nuvem[col][id] && Number(lapidesNuvem[col + ':' + id] || 0)) {
           pendentes.delete(chave); salvarPendentes(); continue; // já apagado e com lápide na nuvem
         }
-        if (!ehAdminFirebase()) continue; // espera o ADM entrar; lápide segura local
-        if (admNegadaRecente(chave)) continue; // nuvem já negou com esta sessão
+        if (PAPEL !== 'admin') continue; // exclusão na nuvem é do painel ADM; lápide segura local
+        if (regraNegadaRecente(chave)) continue; // regras antigas já negaram há pouco
         try {
           if (!nuvemVista[col] || nuvem[col][id])
             await comTimeout(fs.collection(COLECOES[col]).doc(id).delete(), 10000, 'excluir na nuvem');
           lapidesParaGravar.push([col, id]);
           if (nuvem[col]) delete nuvem[col][id];
-          negadasAdm.delete(chave);
+          negadasRegra.delete(chave);
         } catch (e) {
-          /* Sessão com cara de ADM mas token velho: a nuvem nega a
-             exclusão. Não é erro vermelho — fica na fila aguardando
-             login ADM de verdade (selo laranja com o caminho). */
-          if (erroDeLoginAdm(e)) marcarNegadaAdm(chave);
+          /* Regras antigas ainda publicadas negam a exclusão anônima:
+             não é erro vermelho — fica na fila aguardando publicar as
+             regras novas (selo laranja, passo único, sem login). */
+          if (erroDeRegra(e)) marcarNegadaRegra(chave);
           else falhas.push(chave + ' (' + ((e && e.code) || 'erro') + ')');
         }
       }
@@ -2929,22 +2816,22 @@ window.TropicalFirebase = (() => {
           lapidesParaGravar.forEach(([col, id]) => {
             lapidesNuvem[col + ':' + id] = Date.now();
             pendentes.delete('excluir:' + col + ':' + id);
-            negadasAdm.delete('excluir:' + col + ':' + id);
+            negadasRegra.delete('excluir:' + col + ':' + id);
           });
           salvarPendentes();
         } catch (e) {
-          if (erroDeLoginAdm(e)) lapidesParaGravar.forEach(([col, id]) => marcarNegadaAdm('excluir:' + col + ':' + id));
+          if (erroDeRegra(e)) lapidesParaGravar.forEach(([col, id]) => marcarNegadaRegra('excluir:' + col + ':' + id));
           else falhas.push('lápides de exclusão (' + ((e && e.code) || 'erro') + ')');
         }
       }
 
       for (const col of ['pedidos', 'produtos', 'motoboys', 'config']) {
-        if (col !== 'pedidos' && !ehAdminFirebase()) continue;
+        if (col !== 'pedidos' && PAPEL !== 'admin') continue;
         const entradas = Object.entries(locais[col]).sort((a, b) =>
           (pendentes.has(col + ':' + b[0]) ? 1 : 0) - (pendentes.has(col + ':' + a[0]) ? 1 : 0));
         for (let [id, doc] of entradas) {
           const chave = col + ':' + id;
-          if (col !== 'pedidos' && admNegadaRecente(chave)) continue;
+          if (col !== 'pedidos' && regraNegadaRecente(chave)) continue;
           if (excluidos[chave]) {
             if (Number(doc._syncEm || 0) > Number(excluidos[chave] || 0)) {
               /* Recriado/restaurado DEPOIS da exclusão: a lápide cai e o
@@ -3007,7 +2894,7 @@ window.TropicalFirebase = (() => {
               continue;
             }
           }
-          if (col === 'pedidos' && PAPEL === 'cliente' && !ehAdminFirebase() &&
+          if (col === 'pedidos' && PAPEL === 'cliente' &&
               !pendentes.has(chave)) continue; // cliente não reenvia pedido antigo
           if (col === 'pedidos' && !podeEnviarPedido(id, doc)) continue;
           if (col === 'pedidos' && PAPEL === 'cliente' && usuario &&
@@ -3032,12 +2919,12 @@ window.TropicalFirebase = (() => {
                 if (p2 && p2.pendenteEnvio) { p2.pendenteEnvio = false; localStorage.setItem(TropicalCore.DB_KEY, JSON.stringify(db2)); } } catch(_){}
             }
             if (pendentes.delete(chave)) salvarPendentes();
-            negadasAdm.delete(chave);
+            negadasRegra.delete(chave);
           } catch (e) {
-            /* Dado só-do-ADM negado pela nuvem (sessão velha): aguarda
-               login ADM no selo laranja, sem virar erro vermelho e sem
-               travar o resto da fila. */
-            if (col !== 'pedidos' && erroDeLoginAdm(e)) marcarNegadaAdm(chave);
+            /* Dado da loja negado pelas regras antigas: aguarda publicar
+               as regras novas no selo laranja, sem virar erro vermelho e
+               sem travar o resto da fila. */
+            if (col !== 'pedidos' && erroDeRegra(e)) marcarNegadaRegra(chave);
             else falhas.push(chave + ' (' + traduzirErro(e) + ')');
             if (!pendentes.has(chave)) { pendentes.add(chave); salvarPendentes(); }
           }
@@ -3048,11 +2935,11 @@ window.TropicalFirebase = (() => {
         if (chave.startsWith('excluir:')) continue;
         const [col, ...resto] = chave.split(':');
         const id = resto.join(':');
-        if (locais[col] && !(id in locais[col]) && !excluidos[chave] && (col !== 'motoboys' || ehAdminFirebase())) { pendentes.delete(chave); salvarPendentes(); }
+        if (locais[col] && !(id in locais[col]) && !excluidos[chave] && (col !== 'motoboys' || PAPEL === 'admin')) { pendentes.delete(chave); salvarPendentes(); }
       }
       if (falhas.length) {
         setEstado(navigator.onLine ? 'erro' : 'offline',
-          leituraNegadaEquipe && PAPEL !== 'cliente' ? DETALHE_EQUIPE()
+          leituraNegadaRegras && PAPEL !== 'cliente' ? DETALHE_REGRAS
             : 'não enviou ' + falhas.length + ': ' + falhas[0]);
         agendarRetry();
       } else if (pendentes.size) {
@@ -3061,13 +2948,13 @@ window.TropicalFirebase = (() => {
           const col = c.replace(/^excluir:/, '').split(':')[0];
           return !nuvemVista[col];
         });
-        setEstado('pendente', esperaLoginAdm() ? detalheLoginAdm()
+        setEstado('pendente', esperaRegrasNovas() ? detalheRegrasNovas()
           : (aguardandoSnapshot ? 'aguardando confirmar o que a nuvem tem' : ''));
         agendarRetry();
       } else {
         retryEspera = 8000;
         if (!navigator.onLine) setEstado('offline', 'sem internet agora; salva e envia depois');
-        else if (leituraNegadaEquipe && PAPEL !== 'cliente') setEstado('erro', DETALHE_EQUIPE());
+        else if (leituraNegadaRegras && PAPEL !== 'cliente') setEstado('erro', DETALHE_REGRAS);
         else if (snapshotServidorVisto) setEstado('conectado');
         else setEstado('conectando', 'confirmando com o servidor');
       }
@@ -3076,7 +2963,7 @@ window.TropicalFirebase = (() => {
       agendarRetry();
     } finally {
       empurrando = false;
-      forcarEnvioAdm = false;
+      forcarEnvio = false;
       if (pushPendente) { pushPendente = false; agendarPush(); }
     }
   }
@@ -3327,14 +3214,14 @@ window.TropicalFirebase = (() => {
         if (!doCache) snapshotServidorVisto = true;
         /* "Conectado" só depois de snapshot do SERVIDOR: cache do aparelho
            com wifi caído é offline, mesmo com login restaurado. */
-        if (!doCache && leituraNegadaEquipe && PAPEL !== 'cliente' &&
+        if (!doCache && leituraNegadaRegras && PAPEL !== 'cliente' &&
             col !== 'pedidos' && col !== 'motoboys') {
           /* Cardápio/config são públicos: snapshot deles não apaga a
              leitura de pedidos negada (selo verde mentiroso). */
-          setEstado('erro', DETALHE_EQUIPE());
+          setEstado('erro', DETALHE_REGRAS);
         } else if (!doCache && (estado === 'conectando' || estado === 'erro' || estado === 'offline')) {
           setEstado(pendentes.size ? 'pendente' : 'conectado',
-            pendentes.size && esperaLoginAdm() ? detalheLoginAdm() : '');
+            pendentes.size && esperaRegrasNovas() ? detalheRegrasNovas() : '');
         } else if (doCache && !snapshotServidorVisto && estado === 'conectado') {
           setEstado('offline', 'ainda sem confirmar com o servidor (cache do aparelho)');
         }
@@ -3346,7 +3233,7 @@ window.TropicalFirebase = (() => {
           else { nuvem.config = {}; nuvemVista.config = true; }
           aplicarRemoto(null, null, dados, false);
         } else {
-          leituraNegadaEquipe = false;
+          leituraNegadaRegras = false;
           const remotos = snap.docs.map((d) => sanitizarDoc(col, { ...d.data(), id: d.data().id ?? d.id }));
           const sumiram = registrarNuvem(col, remotos, escopo);
           aplicarRemoto(col, remotos, null, escopoCompleto, sumiram);
@@ -3357,15 +3244,15 @@ window.TropicalFirebase = (() => {
         /* Polling continua tentando com espera crescente; o snapshot
            seguinte volta o selo para conectado sozinho. */
         const semLogin = e && e.code === 'permission-denied' && !usuario;
-        /* Regras novas + sem conta da equipe (ou conta fora da lista):
-           leitura de pedidos/motoboys negada — selo diz o caminho. */
-        const negadaEquipe = e && e.code === 'permission-denied' &&
+        /* Leitura de pedidos/motoboys negada = regras ainda antigas:
+           selo diz o passo único (publicar as regras novas), sem login. */
+        const negadaRegras = e && e.code === 'permission-denied' &&
           PAPEL !== 'cliente' && (col === 'pedidos' || col === 'motoboys') && !!usuario;
-        if (negadaEquipe) leituraNegadaEquipe = true;
+        if (negadaRegras) leituraNegadaRegras = true;
         setEstado(navigator.onLine ? 'erro' : 'offline',
-          semLogin ? 'sem login no Firebase: ' + (ultimoErroAuth || 'login anônimo não entrou; tentando de novo')
-                   : (negadaEquipe || (leituraNegadaEquipe && PAPEL !== 'cliente'))
-                     ? DETALHE_EQUIPE() : traduzirErro(e));
+          semLogin ? 'ligação automática com o Firebase não entrou: ' + (ultimoErroAuth || 'tentando de novo')
+                   : (negadaRegras || (leituraNegadaRegras && PAPEL !== 'cliente'))
+                     ? DETALHE_REGRAS : traduzirErro(e));
         if (semLogin) garantirAuth().then(() => ligarOuvintes());
         agendarRetry();
       }
@@ -3380,22 +3267,9 @@ window.TropicalFirebase = (() => {
       if (usuario) ouvir('pedidos-meus-' + usuario.uid,
         fs.collection('tl_pedidos').where('clienteUid', '==', usuario.uid), 'pedidos', false,
         'meus-' + usuario.uid);
-    } else if (ehMotoboyEquipe()) {
-      /* Motoboy da equipe: só os pedidos dele + os disponíveis, e só o
-         próprio cadastro. Cada consulta é um escopo parcial. */
-      ouvir('motoboys-meu-' + usuario.uid,
-        fs.collection('tl_motoboys').where('authUid', '==', usuario.uid), 'motoboys', false,
-        'meu-' + usuario.uid);
-      ouvir('pedidos-meus-' + usuario.uid,
-        fs.collection('tl_pedidos').where('motoboyAuthUid', '==', usuario.uid), 'pedidos', false,
-        'meus-' + usuario.uid);
-      ouvir('pedidos-disponiveis',
-        fs.collection('tl_pedidos').where('disponivelMotoboy', '==', true), 'pedidos', false,
-        'disponiveis');
     } else {
-      /* ADM/cozinha logados listam tudo. Sem conta da equipe, comportamento
-         atual (lista tudo): com as regras antigas funciona; com as novas,
-         a leitura é negada e o selo manda entrar com a conta da equipe. */
+      /* Cozinha/ADM e motoboy listam tudo, sem login: painéis internos
+         são só do dono/equipe (não divulgar os links). */
       ouvir('motoboys', fs.collection('tl_motoboys'), 'motoboys', true);
       ouvir('pedidos', fs.collection('tl_pedidos'), 'pedidos', true);
     }
@@ -3412,18 +3286,17 @@ window.TropicalFirebase = (() => {
         sessaoRestaurada = true;
         await garantirAuth();
         ligarOuvintes();
-        atualizarCaixasEquipe();
         if (!usuario) {
           setEstado(navigator.onLine ? 'erro' : 'offline',
-            'sem login no Firebase: ' + (ultimoErroAuth || 'login anônimo não entrou; tentando de novo'));
+            'ligação automática com o Firebase não entrou: ' + (ultimoErroAuth || 'tentando de novo'));
           ligandoPromise = null;
           agendarRetry();
           return false;
         }
-        if (leituraNegadaEquipe && PAPEL !== 'cliente') setEstado('erro', DETALHE_EQUIPE());
+        if (leituraNegadaRegras && PAPEL !== 'cliente') setEstado('erro', DETALHE_REGRAS);
         else setEstado(pendentes.size ? 'pendente'
           : (navigator.onLine && snapshotServidorVisto ? 'conectado' : 'conectando'),
-          pendentes.size && esperaLoginAdm() ? detalheLoginAdm() : '');
+          pendentes.size && esperaRegrasNovas() ? detalheRegrasNovas() : '');
         agendarPush();
         return true;
       } catch (e) {
@@ -3465,7 +3338,9 @@ window.TropicalFirebase = (() => {
     } catch (_) { return null; }
   }
 
-  /* ---------- ADM: seção Banco de dados (Empresa) ---------- */
+  /* ---------- ADM: seção Banco de dados (Empresa) ----------
+     Sempre online, sem login: só estado + testar ligação. Nada de
+     e-mail/senha do Firebase nesta tela. */
   function montarSecaoAdm() {
     if (PAPEL !== 'admin') return;
     const secao = document.getElementById('tab-empresa');
@@ -3475,180 +3350,42 @@ window.TropicalFirebase = (() => {
     box.id = 'fbBancoBox';
     box.className = 'clean-card p-6 max-w-2xl space-y-4 mt-5';
     box.innerHTML =
-      '<div><h3 class="font-bold text-base">☁️ Banco de dados (Firebase gratuito)</h3>' +
-      '<p class="text-xs text-[#aeb6c2] mt-1">Sincroniza pedidos, cardápio, empresa e motoboys entre celulares em tempo real, no plano gratuito Spark (sem cartão). ' +
-      'Senha de motoboy sobe só como código embaralhado (hash), nunca em texto. Sem configuração, o sistema funciona só neste aparelho.</p></div>' +
+      '<div><h3 class="font-bold text-base">☁️ Banco de dados — sempre online</h3>' +
+      '<p class="text-xs text-[#aeb6c2] mt-1">Pedidos, cardápio, empresa e motoboys sincronizam entre celulares em tempo real, ' +
+      'no plano gratuito Spark (sem cartão) e <b>sem login</b>: abriu o painel, já está online. Editar ou excluir item sobe sozinho para o cliente. ' +
+      'Senha de motoboy sobe só como código embaralhado (hash), nunca em texto.</p></div>' +
       '<p id="fbEstadoAdm" class="text-sm font-semibold"></p>' +
-      '<p class="text-xs text-[#aeb6c2]">Projeto: <b>' + String(cfg ? cfg.projectId : 'não configurado').replace(/[<>&"']/g, '') + '</b></p>' +
-      '<div><label class="text-xs text-[#aeb6c2]">Configuração do Firebase (cole o objeto do console, uma vez)</label>' +
-      '<textarea id="fbConfigTxt" rows="4" class="input-clean w-full px-3.5 py-2 text-xs mt-1 font-mono" placeholder=\'{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}\'></textarea></div>' +
+      '<p class="text-xs text-[#aeb6c2]">Projeto: <b>' + String(cfg ? cfg.projectId : 'não configurado').replace(/[<>&"']/g, '') + '</b> · ' +
+      'painéis internos (cozinha/motoboy) são só do dono/equipe: não divulgar os links. O link público é só o do cliente (QR das mesas).</p>' +
       '<div class="flex flex-wrap gap-2">' +
-      '<button type="button" id="fbSalvarCfg" class="btn-elastic btn-accent px-4 py-2 text-sm">Salvar configuração</button>' +
-      '<button type="button" id="fbTestar" class="btn-elastic btn-outline px-4 py-2 text-sm">Testar ligação</button>' +
-      '<button type="button" id="fbLimparCfg" class="btn-elastic btn-outline px-4 py-2 text-sm">Voltar à configuração padrão</button></div>' +
-      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
-      '<div><label class="text-xs text-[#aeb6c2]">E-mail da equipe no Firebase (ADM ou cozinha)</label><input id="fbAdminEmail" type="email" autocomplete="username" class="input-clean w-full px-3.5 py-2 text-sm mt-1" value="' + FIREBASE_ADM_EMAIL + '" /></div>' +
-      '<div><label class="text-xs text-[#aeb6c2]">Senha da equipe no Firebase</label><input id="fbAdminSenha" type="password" autocomplete="current-password" class="input-clean w-full px-3.5 py-2 text-sm mt-1" /></div></div>' +
-      '<div class="flex flex-wrap gap-2 items-center">' +
-      '<button type="button" id="fbEntrarAdm" class="btn-elastic btn-accent px-4 py-2 text-sm">Entrar no Firebase</button>' +
-      '<button type="button" id="fbSairAdm" class="btn-elastic btn-outline px-4 py-2 text-sm">Sair da conta</button>' +
-      '<span class="text-xs text-[#aeb6c2]">ADM (' + FIREBASE_ADM_EMAIL + '): grava cardápio, empresa e motoboys e exclui dados. ' +
-      'Cozinha (' + FIREBASE_COZINHA_EMAIL + '): lê todos os pedidos e mexe no andamento, sem gravar cardápio/empresa/motoboys. ' +
-      'A sessão fica salva neste aparelho.</span></div>' +
+      '<button type="button" id="fbTestar" class="btn-elastic btn-outline px-4 py-2 text-sm">Testar ligação</button></div>' +
       '<p id="fbMsg" class="text-xs text-amber-300"></p>';
     secao.appendChild(box);
     const msg = (t) => { document.getElementById('fbMsg').textContent = t; };
-    document.getElementById('fbSalvarCfg').addEventListener('click', async (ev) => {
-      const btnCfg = ev.currentTarget; /* currentTarget some após o await */
-      try {
-        const txt = document.getElementById('fbConfigTxt').value.trim();
-        const obj = JSON.parse(txt.replace(/^const\s+firebaseConfig\s*=\s*/, '').replace(/;\s*$/, '')
-          .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":').replace(/'/g, '"'));
-        if (!configValida(obj)) return msg('Configuração incompleta: precisa de apiKey, projectId e appId.');
-        localStorage.setItem(CFG_KEY, JSON.stringify(obj));
-        localStorage.setItem(CFG_EXPLICITA_KEY, '1');
-        btnCfg.classList.add('btn-confirmed');
-        msg('Configuração salva neste aparelho. Recarregando para ligar no projeto…');
-        setTimeout(() => location.reload(), 600);
-      } catch (_) { msg('Não consegui ler essa configuração. Cole o objeto completo do console do Firebase.'); }
-    });
-    document.getElementById('fbLimparCfg').addEventListener('click', () => {
-      localStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_EXPLICITA_KEY);
-      msg('Voltando à configuração padrão da Tropical…');
-      setTimeout(() => location.reload(), 600);
-    });
     document.getElementById('fbTestar').addEventListener('click', async (ev) => {
       const btnTestar = ev.currentTarget;
-      /* Reusa a ligação em andamento (matar a promessa ligava em paralelo);
-         se já ligou uma vez, força nova tentativa de login/ouvintes. */
       let ok = await ligar();
       if (!ok || !usuario) { ligandoPromise = null; ok = await ligar(); }
-      if (ok) await empurrar();
+      if (ok) { forcarEnvio = true; await empurrar(); }
       if (ok && estado === 'conectado') btnTestar.classList.add('btn-confirmed');
       msg(ok ? 'Projeto ' + (configAtual() || {}).projectId + ' · estado: ' + estado + (detalhe ? ' — ' + detalhe : '') +
-               (ehEquipeFirebase() ? ' · equipe ' + usuario.email : ' · equipe ainda não entrou (com as regras novas, pedidos não listam)')
+               ' · sempre online, sem login' + (pendentes.size ? ' · ' + txtPendentes() + ' na fila' : ' · fila vazia, nuvem em dia')
              : 'Sem ligação: ' + estado + (detalhe ? ' — ' + detalhe : ''));
     });
-    document.getElementById('fbEntrarAdm').addEventListener('click', async (ev) => {
-      const btnEntrar = ev.currentTarget;
-      try {
-        if (!fs) await ligar();
-        const email = document.getElementById('fbAdminEmail').value.trim().toLowerCase();
-        const senha = document.getElementById('fbAdminSenha').value;
-        document.getElementById('fbAdminSenha').value = ''; /* senha não fica na tela */
-        if (!email || !senha) return msg('Preencha o e-mail e a senha da equipe no Firebase.');
-        if (email !== FIREBASE_ADM_EMAIL && email !== FIREBASE_COZINHA_EMAIL)
-          return msg('Aqui entram só o ADM (' + FIREBASE_ADM_EMAIL + ') ou a cozinha (' + FIREBASE_COZINHA_EMAIL + '), que são os e-mails das regras.');
-        /* Sessão salva no aparelho (arquivo e https): login uma vez.
-           entrarEquipe já religa os ouvintes no escopo do novo login. */
-        await entrarEquipe(email, senha);
-        btnEntrar.classList.add('btn-confirmed');
-        const papelTxt = ehAdminFirebase() ? 'ADM' : 'Cozinha';
-        msg(papelTxt + ' conectado no Firebase: ' + usuario.email +
-          (ehAdminFirebase() ? '. Enviando cardápio, empresa e motoboys…' : '. Lendo todos os pedidos…'));
-        await empurrar(); pintarStatus();
-        msg(papelTxt + ' conectado: ' + usuario.email + ' · estado: ' + estado + (detalhe ? ' — ' + detalhe : '') +
-          (pendentes.size ? ' · ' + txtPendentes() + ' ainda na fila' : ' · fila vazia, nuvem em dia') +
-          ' · sessão salva neste aparelho: nas próximas aberturas já entra como ' + papelTxt);
-      } catch (e) { const campo = document.getElementById('fbAdminSenha'); if (campo) campo.value = '';
-        msg('Não entrou: ' + traduzirErroAuth(e) + '.'); }
-    });
-    document.getElementById('fbSairAdm').addEventListener('click', async () => {
-      try {
-        await sairEquipe();
-        msg(usuario ? 'Saiu da conta da equipe no Firebase. Com as regras novas, os pedidos só listam com a equipe dentro de novo.'
-                    : 'Saiu da conta, mas o login anônimo não entrou: ' + (ultimoErroAuth || 'tentando de novo') + '.');
-      } catch (e) { msg('Não saiu: ' + traduzirErroAuth(e) + '.'); }
-    });
     pintarStatus();
   }
 
-  /* ---------- Motoboy: caixa de login da equipe ---------- */
-  function montarCaixaEquipeMotoboy() {
-    if (PAPEL !== 'motoboy') return;
-    restaurarSessao();
-    const alvos = [];
-    const login = document.getElementById('loginMoto');
-    if (login) alvos.push({ onde: login.querySelector('.clean-card') || login, sufixo: 'login' });
-    const app = document.getElementById('motoApp');
-    if (app) alvos.push({ onde: app, sufixo: 'app', primeiro: true });
-    alvos.forEach(({ onde, sufixo, primeiro }) => {
-      if (!onde || document.getElementById('fbEquipeBox-' + sufixo)) return;
-      const box = document.createElement('div');
-      box.id = 'fbEquipeBox-' + sufixo;
-      box.className = 'clean-card';
-      box.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;padding:16px;margin-top:16px;text-align:left';
-      if (primeiro && onde.firstChild) onde.insertBefore(box, onde.firstChild);
-      else onde.appendChild(box);
-    });
-    atualizarCaixasEquipe();
-  }
-  function atualizarCaixasEquipe() {
-    ['login', 'app'].forEach((sufixo) => {
-      const box = document.getElementById('fbEquipeBox-' + sufixo);
-      if (!box) return;
-      const dentro = ehEquipeFirebase();
-      box.innerHTML =
-        '<div style="font-weight:700;font-size:14px">☁️ Conta da equipe (Firebase)</div>' +
-        (dentro
-          ? '<p style="font-size:12px;margin:6px 0">Conectado como <b></b>. Você lê só as suas corridas e as disponíveis. A sessão fica salva neste aparelho.</p>' +
-            '<button type="button" class="btn-elastic btn-outline" style="min-height:44px;padding:8px 16px;font-size:13px">Sair da conta da equipe</button>'
-          : '<p style="font-size:12px;margin:6px 0">Entre primeiro aqui, com o e-mail e a senha que o Fabio criou para você no Firebase. ' +
-            'Depois entre no painel do motoboy acima. Sem isso, com as regras novas, as corridas não listam.</p>' +
-            '<label style="display:block;font-size:12px;margin-top:8px">E-mail da equipe' +
-            '<input type="email" autocomplete="username" autocapitalize="none" class="input-clean" style="box-sizing:border-box;width:100%;min-height:44px;padding:10px 14px;font-size:14px;margin-top:4px" /></label>' +
-            '<label style="display:block;font-size:12px;margin-top:8px">Senha da equipe' +
-            '<input type="password" autocomplete="current-password" class="input-clean" style="box-sizing:border-box;width:100%;min-height:44px;padding:10px 14px;font-size:14px;margin-top:4px" /></label>' +
-            '<button type="button" class="btn-elastic btn-accent" style="min-height:44px;padding:8px 16px;font-size:13px;margin-top:10px">Entrar como equipe</button>') +
-        '<p role="alert" style="font-size:12px;margin-top:8px"></p>';
-      const msgEl = box.querySelector('p[role="alert"]');
-      const msg = (txt) => { if (msgEl) msgEl.textContent = txt; };
-      if (dentro) {
-        box.querySelector('b').textContent = usuario.email;
-        box.querySelector('button').addEventListener('click', async () => {
-          try { await sairEquipe(); atualizarCaixasEquipe();
-            msg('Saiu da conta da equipe. As corridas só listam com a equipe dentro de novo.'); }
-          catch (e) { msg('Não saiu: ' + traduzirErroAuth(e) + '.'); }
-        });
-      } else {
-        const campos = box.querySelectorAll('input');
-        box.querySelector('button').addEventListener('click', async (ev) => {
-          const btn = ev.currentTarget;
-          const email = campos[0].value.trim().toLowerCase();
-          const senha = campos[1].value;
-          campos[1].value = ''; /* senha não fica na tela */
-          if (!email || !senha) return msg('Preencha o e-mail e a senha da equipe.');
-          try {
-            if (!fs) await ligar();
-            await entrarEquipe(email, senha); /* sessão salva + ouvintes no escopo novo */
-            btn.classList.add('btn-confirmed');
-            await empurrar(); pintarStatus(); atualizarCaixasEquipe();
-          } catch (e) { campos[1].value = ''; msg('Não entrou: ' + traduzirErroAuth(e) + '.'); }
-        });
-      }
-    });
-  }
+  document.addEventListener('DOMContentLoaded', () => { pintarStatus(); montarSecaoAdm(); ligar(); });
+  if (document.readyState !== 'loading') { pintarStatus(); montarSecaoAdm(); ligar(); }
 
-  document.addEventListener('DOMContentLoaded', () => { pintarStatus(); montarSecaoAdm(); montarCaixaEquipeMotoboy(); ligar(); });
-  if (document.readyState !== 'loading') { pintarStatus(); montarSecaoAdm(); montarCaixaEquipeMotoboy(); ligar(); }
-
-  async function sairEquipe() {
-    sessao = null; usuario = null; salvarSessao();
-    leituraNegadaEquipe = false;
-    await garantirAuth();
-    religaOuvintesEquipe();
-    pintarStatus();
-    return usuario;
-  }
   function sairFirebase() {
     sessao = null; usuario = null; salvarSessao();
   }
-  return { ligar, sairFirebase, sairEquipe, entrarEquipe,
+  return { ligar, sairFirebase,
            estado: () => estado, detalhe: () => detalhe, conferirSenhaMotoboy, configAtual, buscarPedido,
-           flush: () => empurrar(), usuarioEmail: () => (usuario && usuario.email) || null,
+           flush: () => empurrar(),
            usuarioUid: () => (usuario && usuario.uid) || null,
-           pendentes: () => pendentes.size, ehAdmin: () => ehAdminFirebase(),
-           ehCozinha: () => ehCozinhaFirebase(), ehEquipe: () => ehEquipeFirebase(),
+           pendentes: () => pendentes.size,
            ultimoErro: () => ultimoErroAuth, papel: () => PAPEL };
 })();
 </script>
