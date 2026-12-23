@@ -3,7 +3,7 @@
    com fallback para o shell em cache offline; estáticos do próprio domínio
    stale-while-revalidate; Firebase/OSM/externos nunca são cacheados aqui
    (pedidos e fila continuam no app, sem interferência). */
-const VERSAO = 'tl-cliente-pwa-v9-20261222';
+const VERSAO = 'tl-cliente-pwa-v10-20261222';
 const CACHE_SHELL = VERSAO + '-shell';
 const CACHE_RUNTIME = VERSAO + '-runtime';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
