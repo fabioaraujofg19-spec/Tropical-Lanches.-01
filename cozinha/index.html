@@ -3427,7 +3427,27 @@ var qz = (function() {
         <p id="loginErr" class="text-xs text-red-400 hidden">Senha incorreta. Tente novamente.</p>
         <button type="submit" class="btn-elastic btn-magnet btn-accent w-full py-2.5 text-sm">Entrar</button>
       </form>
+      <button type="button" id="btnEsqueciSenha" class="text-xs underline opacity-80" style="min-height:44px">Esqueci a senha</button>
+      <div id="recuperarSenhaBox" class="hidden text-left space-y-3">
+        <p class="text-xs">Recuperação do dono: a senha deste aparelho volta para a <strong>senha inicial</strong> e, ao entrar, você será obrigado a criar uma senha nova. Pedidos, cardápio e configurações <strong>não</strong> são apagados. Só faça isso se você é o dono.</p>
+        <label class="text-xs block">Para confirmar, digite <strong>RECUPERAR</strong>
+          <input id="recuperarSenhaConfirm" type="text" autocomplete="off" placeholder="RECUPERAR" class="input-clean w-full px-4 py-2.5 text-sm mt-1" style="min-height:44px" />
+        </label>
+        <p id="recuperarSenhaMsg" class="text-xs hidden"></p>
+        <button type="button" id="btnRecuperarSenha" class="btn-elastic w-full py-2.5 text-sm" style="min-height:44px;border:1px solid var(--tl-bordo,#7f1d2d);color:var(--tl-bordo,#7f1d2d)">Voltar para a senha inicial</button>
+      </div>
     </div>
+  </div>
+
+  <div id="forcarTrocaSenha" class="hidden" style="position:fixed;inset:0;z-index:90;background:rgba(20,10,12,.72);align-items:center;justify-content:center;padding:1rem">
+    <form id="forcarTrocaForm" class="clean-card w-full max-w-sm p-6 space-y-3 text-left">
+      <h2 class="text-lg font-bold">Crie uma senha nova</h2>
+      <p class="text-xs">Você recuperou o acesso com a senha inicial. Para proteger o painel, crie agora a sua senha nova (pelo menos 5 caracteres, diferente da inicial).</p>
+      <input id="forcarSenhaNova" type="password" required autocomplete="new-password" placeholder="Senha nova" class="input-clean w-full px-4 py-2.5 text-sm" style="min-height:44px" />
+      <input id="forcarSenhaNova2" type="password" required autocomplete="new-password" placeholder="Repita a senha nova" class="input-clean w-full px-4 py-2.5 text-sm" style="min-height:44px" />
+      <p id="forcarSenhaMsg" class="text-xs hidden"></p>
+      <button type="submit" class="btn-elastic btn-magnet btn-accent w-full py-2.5 text-sm" style="min-height:44px">Salvar senha nova e entrar</button>
+    </form>
   </div>
 
   <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
@@ -6391,7 +6411,8 @@ window.TropicalFirebase = (() => {
         return [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
       } catch (_) { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
     }
-    function senhaAdmTrocada() { return !!localStorage.getItem(PASS_HASH_KEY); }
+    function hashSalvoValido(salvo) { return /^[0-9a-f]+:[0-9a-f]{64}$/i.test(String(salvo || '')); }
+    function senhaAdmTrocada() { return hashSalvoValido(localStorage.getItem(PASS_HASH_KEY)); }
     function gravarSenhaAdm(senha) {
       const sal = novoSal();
       try {
@@ -6408,8 +6429,27 @@ window.TropicalFirebase = (() => {
         if (antiga) localStorage.removeItem(PASS_KEY_ANTIGA);
       } catch (_) {}
     })();
+    const RECUPERACAO_KEY = 'tropical_admin_recuperacao_v1';
+    function registrarRecuperacao(tipo) {
+      try {
+        const log = JSON.parse(localStorage.getItem(RECUPERACAO_KEY) || '[]');
+        log.push({ tipo, em: new Date().toISOString() });
+        localStorage.setItem(RECUPERACAO_KEY, JSON.stringify(log.slice(-20)));
+      } catch (_) {}
+    }
+    function recuperacaoPendente() {
+      try { return JSON.parse(localStorage.getItem(RECUPERACAO_KEY) || '[]').some((e) => e.tipo === 'recuperada' && !e.resolvida); }
+      catch (_) { return false; }
+    }
     function verificarSenhaAdm(val) {
       const salvo = localStorage.getItem(PASS_HASH_KEY);
+      /* Dado antigo/corrompido não pode trancar o dono para fora: hash
+         malformado é descartado e a senha inicial volta a valer. */
+      if (salvo && !hashSalvoValido(salvo)) {
+        try { localStorage.removeItem(PASS_HASH_KEY); } catch (_) {}
+        registrarRecuperacao('hash-corrompido-descartado');
+        return String(val) === '12345';
+      }
       if (!salvo) return String(val) === '12345'; /* inicial, só até a 1ª troca */
       const [sal, hash] = salvo.split(':');
       return !!sal && !!hash && hashSenhaAdm(val, sal) === hash;
@@ -6483,6 +6523,10 @@ window.TropicalFirebase = (() => {
       genQR();
       TropicalCore.initMicroInteractions();
       atualizarAvisosSenha();
+      if (recuperacaoPendente()) {
+        const ov = document.getElementById('forcarTrocaSenha');
+        if (ov) { ov.classList.remove('hidden'); ov.style.display = 'flex'; const i = document.getElementById('forcarSenhaNova'); if (i) i.focus(); }
+      }
       detectarNovosPedidos({ tipo: 'LOGIN' });
       processarFilaImpressao();
     }
@@ -6514,10 +6558,55 @@ window.TropicalFirebase = (() => {
         } catch (_) {}
         erroEl.textContent = tentativas >= 5
           ? 'Muitas tentativas. Aguarde 60s e tente de novo.'
-          : 'Senha incorreta. Tente novamente.';
+          : (senhaAdmTrocada()
+            ? 'Senha incorreta. Neste aparelho a senha já foi trocada (a inicial não vale mais). Se não foi você ou esqueceu, toque em "Esqueci a senha" abaixo.'
+            : 'Senha incorreta. Tente novamente.');
         erroEl.classList.remove('hidden');
         document.getElementById('loginPass').value = '';
       }
+    });
+    document.getElementById('btnEsqueciSenha').addEventListener('click', () => {
+      const box = document.getElementById('recuperarSenhaBox');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) document.getElementById('recuperarSenhaConfirm').focus();
+    });
+    document.getElementById('btnRecuperarSenha').addEventListener('click', () => {
+      const msg = document.getElementById('recuperarSenhaMsg');
+      const conf = document.getElementById('recuperarSenhaConfirm').value.trim().toUpperCase();
+      msg.classList.remove('hidden');
+      if (conf !== 'RECUPERAR') { msg.textContent = 'Digite RECUPERAR para confirmar.'; msg.className = 'text-xs text-red-400'; return; }
+      try {
+        localStorage.removeItem(PASS_HASH_KEY);
+        localStorage.removeItem(PASS_KEY_ANTIGA);
+        localStorage.removeItem(SESSAO_KEY);
+        localStorage.removeItem(LOGIN_TRAVA_KEY);
+      } catch (_) {}
+      registrarRecuperacao('recuperada');
+      document.getElementById('recuperarSenhaConfirm').value = '';
+      msg.textContent = '✓ Pronto: a senha voltou para a inicial. Entre com a senha inicial e crie uma senha nova.';
+      msg.className = 'text-xs text-emerald-400';
+      document.getElementById('loginPass').focus();
+    });
+    document.getElementById('forcarTrocaForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('forcarSenhaMsg');
+      const nova = document.getElementById('forcarSenhaNova').value.trim();
+      const nova2 = document.getElementById('forcarSenhaNova2').value.trim();
+      const erro = (t) => { msg.textContent = t; msg.className = 'text-xs text-red-400'; };
+      if (nova.length < 5) return erro('A senha nova precisa de pelo menos 5 caracteres.');
+      if (nova === '12345') return erro('Escolha uma senha diferente da inicial.');
+      if (nova !== nova2) return erro('A confirmação não confere com a senha nova.');
+      if (!gravarSenhaAdm(nova)) return erro('Não foi possível salvar a senha neste aparelho.');
+      try {
+        const log = JSON.parse(localStorage.getItem(RECUPERACAO_KEY) || '[]');
+        log.forEach((ev) => { if (ev.tipo === 'recuperada') ev.resolvida = true; });
+        localStorage.setItem(RECUPERACAO_KEY, JSON.stringify(log));
+      } catch (_) {}
+      registrarRecuperacao('senha-nova-criada');
+      document.getElementById('forcarSenhaNova').value = '';
+      document.getElementById('forcarSenhaNova2').value = '';
+      const ov2 = document.getElementById('forcarTrocaSenha'); ov2.classList.add('hidden'); ov2.style.display = 'none';
+      atualizarAvisosSenha();
     });
     document.getElementById('btnSairAdm').addEventListener('click', () => {
       try { localStorage.removeItem(SESSAO_KEY); sessionStorage.removeItem(SESSAO_KEY); } catch (_) {}
