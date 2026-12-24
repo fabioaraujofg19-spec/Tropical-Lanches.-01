@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Baixar Tropical Lanches</title>
+<meta name="theme-color" content="#7f1d2d" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Tropical Lanches" />
+<style>
+  *{box-sizing:border-box} body{margin:0;font:400 18px/1.55 system-ui,sans-serif;background:#fff8f1;color:#2b2118}
+  main{max-width:520px;margin:0 auto;padding:24px 16px 48px}
+  img.logo{width:120px;height:120px;border-radius:28px;display:block;margin:8px auto}
+  h1{text-align:center;color:#7f1d2d;font-size:30px;margin:8px 0 4px}
+  p.sub{text-align:center;margin:0 0 20px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:16px;
+       border:2px solid #7f1d2d;background:#7f1d2d;color:#fff;font:800 20px system-ui,sans-serif;
+       padding:16px;cursor:pointer;text-decoration:none;margin:12px 0}
+  .btn.iphone{background:#fff;color:#7f1d2d}
+  .btn:focus-visible{outline:3px solid #c2410c;outline-offset:2px}
+  .passo{display:flex;gap:12px;align-items:center;background:#fff;border:2px solid rgba(127,29,45,.18);
+         border-radius:16px;padding:14px;margin:10px 0;font-weight:700}
+  .num{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:#7f1d2d;color:#fff;
+       display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900}
+  .seta{text-align:center;font-size:44px;color:#c2410c;font-weight:900;line-height:1}
+  [hidden]{display:none!important}
+  .link-manual{display:block;width:100%;min-height:52px;border:2px solid #7f1d2d;border-radius:12px;
+       padding:12px;font:700 15px system-ui,sans-serif;color:#2b2118;background:#fff;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="icons/icon-512.png" alt="Ícone do Tropical Lanches" />
+  <h1>Baixar Tropical Lanches</h1>
+  <p class="sub">Cardápio e pedidos da Tropical Lanches na tela inicial.<br /><strong>Sem cadastro e sem conta.</strong></p>
+  <p id="jaInstalado" hidden style="text-align:center;font-weight:800;color:#15803d">✓ O app já está instalado neste aparelho.</p>
+  <button type="button" class="btn" id="btnAndroid">⬇ Baixar app Android</button>
+  <button type="button" class="btn iphone" id="btnIPhone">⬇ Baixar app iPhone</button>
+  <section id="guia" aria-live="polite"></section>
+  <p style="text-align:center"><a href="https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/">Abrir o app sem instalar</a></p>
+</main>
+<script>
+(function () {
+  var NOME = 'Tropical Lanches', URL_APP = 'https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/', APK = 'Tropical Lanches - Cliente.apk';
+  var ua = navigator.userAgent || '';
+  var ehIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var embutido = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger/i.test(ua);
+  var outroIOS = /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+  var safari = ehIOS && !embutido && !outroIOS && /Safari/i.test(ua);
+  var instalado = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (instalado) document.getElementById('jaInstalado').hidden = false;
+  var promptAndroid = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); promptAndroid = e; });
+  var guia = document.getElementById('guia');
+  function mostrarManual(btn, navegador) {
+    /* Clipboard negou: nada de fingir sucesso — link selecionável p/ copiar na mão */
+    btn.textContent = '📋 Copiar link do app';
+    var caixa = document.getElementById('copiarManual');
+    if (!caixa) {
+      caixa = document.createElement('div');
+      caixa.id = 'copiarManual';
+      caixa.innerHTML = '<p><strong>Não consegui copiar sozinho.</strong> Toque e segure no link abaixo, copie e cole no ' +
+        navegador + ':</p><input type="text" readonly class="link-manual" aria-label="Link do app para copiar manualmente" />';
+      guia.appendChild(caixa);
+    }
+    var campo = caixa.querySelector('.link-manual');
+    campo.value = URL_APP;
+    campo.focus(); campo.select();
+    try { campo.setSelectionRange(0, URL_APP.length); } catch (_) {}
+  }
+  function copiar(btn, navegador) {
+    navegador = navegador || 'Safari';
+    var feito = function () { btn.textContent = '✓ Link copiado! Cole no ' + navegador; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(URL_APP).then(feito)
+        .catch(function () { mostrarManual(btn, navegador); });
+      return;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = URL_APP; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var copiou = false;
+    try { copiou = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    if (copiou) feito(); else mostrarManual(btn, navegador);
+  }
+  document.getElementById('btnIPhone').addEventListener('click', function () {
+    if (instalado) { guia.innerHTML = '<p><strong>✓ Já está instalado.</strong> Abra pelo ícone na tela inicial.</p>'; return; }
+    if (ehIOS && !safari) {
+      guia.innerHTML = '<h2>Abra no Safari para baixar</h2>' +
+        '<p>No iPhone, o app só instala pelo <strong>Safari</strong> (bússola azul). Por aqui não instala.</p>' +
+        '<div class="passo"><span class="num">1</span><span>Copie o link no botão abaixo</span></div>' +
+        '<div class="passo"><span class="num">2</span><span>Abra o <strong>Safari</strong> 🧭 e cole o link</span></div>' +
+        '<div class="passo"><span class="num">3</span><span>Toque de novo em <strong>Baixar app iPhone</strong></span></div>' +
+        '<p><strong>Não precisa de cadastro nem conta</strong> no Safari.</p>' +
+        '<button type="button" class="btn" id="btnCopiar">📋 Copiar link do app</button>';
+      document.getElementById('btnCopiar').addEventListener('click', function () { copiar(this); });
+      return;
+    }
+    /* Esta página é só a porta de entrada: primeiro abre o app, depois
+       adiciona — senão o ícone abriria esta página instalar, não o app. */
+    guia.innerHTML = '<h2>No iPhone (Safari)</h2><p><strong>Não precisa de cadastro nem conta.</strong></p>' +
+      '<div class="passo"><span class="num">1</span><span>Toque em <strong>Abrir o app</strong> aqui embaixo (abre o ' + NOME + ' de verdade)</span></div>' +
+      '<a class="btn" href="' + URL_APP + '">Abrir o app ' + NOME + '</a>' +
+      '<div class="passo"><span class="num">2</span><span>Já dentro do app, toque em <strong>Baixar app iPhone</strong> e siga: ⬆️ <strong>Compartilhar</strong> → ➕ <strong>Adicionar à Tela de Início</strong> → ✅ <strong>Adicionar</strong></span></div>' +
+      '<p>Assim o ícone na tela inicial abre o <strong>app</strong>, não esta página de baixar.</p>' +
+      (ehIOS ? '' : '<button type="button" class="btn" id="btnCopiar">📋 Copiar link para mandar ao iPhone</button>');
+    var b = document.getElementById('btnCopiar');
+    if (b) b.addEventListener('click', function () { copiar(this); });
+    guia.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  document.getElementById('btnAndroid').addEventListener('click', function () {
+    if (instalado) { guia.innerHTML = '<p><strong>✓ Já está instalado.</strong> Abra pelo ícone na tela inicial.</p>'; return; }
+    if (/android/i.test(ua) && embutido) {
+      guia.innerHTML = '<h2>Abra no Chrome para baixar</h2>' +
+        '<p>Você está dentro de outro aplicativo (Instagram, WhatsApp ou Facebook) e por aqui <strong>não instala</strong>.</p>' +
+        '<div class="passo"><span class="num">1</span><span>Copie o link no botão abaixo</span></div>' +
+        '<div class="passo"><span class="num">2</span><span>Abra o <strong>Chrome</strong> e cole o link na barra de cima</span></div>' +
+        '<div class="passo"><span class="num">3</span><span>No Chrome, toque de novo em <strong>Baixar app Android</strong></span></div>' +
+        '<p><strong>Não precisa de cadastro nem conta</strong> no Chrome.</p>' +
+        '<button type="button" class="btn" id="btnCopiar">📋 Copiar link do app</button>';
+      document.getElementById('btnCopiar').addEventListener('click', function () { copiar(this, 'Chrome'); });
+      guia.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (promptAndroid) {
+      var p = promptAndroid; promptAndroid = null;
+      try { p.prompt(); } catch (_) {}
+      return;
+    }
+    guia.innerHTML = '<h2>No Android</h2>' +
+      '<div class="passo"><span class="num">1</span><span>Toque no menu <strong>⋮</strong> do navegador</span></div>' +
+      '<div class="passo"><span class="num">2</span><span>Toque em <strong>Instalar app</strong> (ou Adicionar à tela inicial)</span></div>' +
+      '<div class="passo"><span class="num">3</span><span>Confirme em <strong>Instalar</strong></span></div>' +
+      '<p>Não apareceu? Baixe o APK oficial da loja:</p>' +
+      '<a class="btn" href="' + encodeURIComponent(APK) + '" download>⬇ Baixar o APK do ' + NOME + '</a>';
+    guia.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  if ('serviceWorker' in navigator && location.protocol === 'https:')
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+})();
+</script>
+</body>
+</html>
