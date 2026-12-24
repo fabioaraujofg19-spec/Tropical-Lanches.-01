@@ -3618,6 +3618,34 @@ var qz = (function() {
               <textarea id="empFeriados" rows="4" autocomplete="off" placeholder="2026-12-25;fechado;Natal&#10;2026-12-24;11:00-18:00;Véspera de Natal" class="input-clean w-full px-3.5 py-2 text-sm mt-1"></textarea>
               <p class="text-xs text-[#aeb6c2]" style="margin-top:4px">Formato: AAAA-MM-DD;fechado;aviso ou AAAA-MM-DD;HH:MM-HH:MM;aviso (aviso é opcional). O feriado manda no dia em que o expediente começa.</p></div>
           </div>
+          <div class="route-box" style="display:grid;gap:10px" id="empSomBox">
+            <div>
+              <div class="font-semibold text-sm"><i class="fa-solid fa-bell text-amber-400"></i> Som de alerta (cozinha e motoboy)</div>
+              <p class="text-xs text-[#aeb6c2]" style="margin-top:4px">Pedido novo apita na cozinha até ser atendido (Aceitar e preparar). Corrida pronta apita no motoboy até ele aceitar. Vale para os dois painéis e sincroniza pela nuvem.</p>
+            </div>
+            <div class="grid sm:grid-cols-3 gap-3">
+              <div><label class="text-xs text-[#aeb6c2]">Tipo de som</label>
+                <select id="empSomTipo" class="input-clean w-full px-3.5 py-2 text-sm mt-1" style="min-height:44px">
+                  <option value="sino">Sino</option>
+                  <option value="campainha">Campainha</option>
+                  <option value="sirene">Sirene</option>
+                  <option value="apito">Apito</option>
+                  <option value="buzina">Buzina</option>
+                </select></div>
+              <div><label class="text-xs text-[#aeb6c2]">Quantas vezes toca</label>
+                <select id="empSomRepeticoes" class="input-clean w-full px-3.5 py-2 text-sm mt-1" style="min-height:44px">
+                  <option value="0">Contínuo até atender</option>
+                  <option value="1">1 vez</option>
+                  <option value="3">3 vezes</option>
+                  <option value="5">5 vezes</option>
+                  <option value="10">10 vezes</option>
+                </select></div>
+              <div><label class="text-xs text-[#aeb6c2]">Volume (<span id="empSomVolumeTxt">80</span>%)</label>
+                <input id="empSomVolume" type="range" min="0" max="100" step="5" value="80" class="w-full mt-2" style="min-height:44px" aria-label="Volume do som de alerta" /></div>
+            </div>
+            <div><button type="button" id="empSomTestar" class="btn-elastic btn-outline px-4 py-2.5 text-sm" style="min-height:48px">🔔 Testar som</button>
+            <span class="text-[11px] text-[#aeb6c2] ml-2">Teste usa o som/volume escolhidos acima. Salve a empresa para valer nos outros aparelhos.</span></div>
+          </div>
           <p id="empErro" class="hidden text-xs font-semibold text-red-400" role="alert"></p>
           <button id="btnSalvarEmpresa" type="submit" class="btn-elastic btn-accent px-5 py-2.5 text-sm">Salvar Dados da Empresa</button>
           <span id="empSaved" class="text-xs text-emerald-400 ml-3 hidden">Dados atualizados!</span>
@@ -4439,7 +4467,8 @@ window.TropicalFirebase = (() => {
     'localizacaoMotoboy', 'motoboyLat', 'motoboyLng', 'progresso', 'arquivado', 'arquivadoEm',
     'pendenteEnvio', 'pendenteEnvioEm', 'motoboyAuthUid', 'disponivelMotoboy',
     'entregaBalcao', 'entregaResponsavel', 'saiuSemMotoboyEm', 'entregaSemCodigo',
-    'confirmadoSemCodigoPor', 'confirmadoSemCodigoEm', 'codigoConfirmadoPor', 'codigoConfirmadoEm'];
+    'confirmadoSemCodigoPor', 'confirmadoSemCodigoEm', 'codigoConfirmadoPor', 'codigoConfirmadoEm',
+    'codigoEntrega', 'codigoTentativasErradas', 'codigoBloqueadoAte'];
   const RANK_STATUS = {
     'Pedido recebido': 1, 'Em preparação': 2, 'Preparando': 2, 'Pedido pronto': 3, 'Pronto': 3,
     'Motoboy a caminho': 4, 'Saiu para entrega': 4, 'Entrega concluída': 5, 'Entregue': 5, 'Concluído': 5
@@ -6400,6 +6429,7 @@ window.TropicalFirebase = (() => {
     /* ===== Apito: um AudioContext reutilizado, com resume() ===== */
     let audioCtx = null, ultimoBeepEm = 0;
     function beep() {
+      if (window.TLSom) return; /* som configurável (tipo/repetições/volume) cuida do alerta */
       const agora = Date.now();
       if (agora - ultimoBeepEm < 1200) return; /* limita rajada */
       ultimoBeepEm = agora;
@@ -6862,6 +6892,7 @@ window.TropicalFirebase = (() => {
         }
       }
       else if (st === 'Pedido pronto') main = btn('entregue', 'Entregar no balcão', 'fa-check');
+      else if (st === 'Saiu para entrega' && tipo === 'Delivery') main = '<span class="flex-1 min-w-[160px] text-[11px] font-semibold text-amber-300" style="align-self:center">🏍️ Quem confirma a entrega é o motoboy, com o código do cliente. A cozinha não marca “Entregue” no delivery.</span>';
       else if (st === 'Saiu para entrega') main = btn('entregue', 'Confirmar entrega', 'fa-flag-checkered');
       else if (st === 'Entrega concluída') main = '<button type="button" disabled class="btn-elastic btn-confirmed flex-1 min-w-[130px] py-2 px-3 text-xs"><i class="fa-solid fa-check"></i> Entregue</button>';
       else if (st === 'Cancelado') main = '<button type="button" disabled class="btn-elastic btn-cancelled flex-1 min-w-[130px] py-2 px-3 text-xs"><i class="fa-solid fa-check"></i> Cancelado</button>';
@@ -6871,12 +6902,6 @@ window.TropicalFirebase = (() => {
       const selo = conf && Date.now() - conf.ts < 10000 && !STATUS_FINAL.includes(st)
         ? `<span class="text-emerald-400 text-[11px] font-bold w-full"><i class="fa-solid fa-check"></i> ${esc(conf.label)} confirmado</span>` : '';
       return `<div class="flex flex-wrap gap-2" data-pedido-acoes>${selo}${seletor}${main}${cancelar}<button type="button" data-action="imprimir" data-id="${id}" class="btn-elastic btn-outline px-3 py-2 text-xs" title="Imprimir comanda" aria-label="Imprimir comanda"><i class="fa-solid fa-print"></i></button></div>`;
-    }
-    function codigoEntregaCozinha(p) {
-      const base = String((p && p.id) || '');
-      let h = 0;
-      for (let i = 0; i < base.length; i++) h = (h * 31 + base.charCodeAt(i)) >>> 0;
-      return String(1000 + (h % 9000));
     }
     function avancarPedido(id, acao, btnEl) {
       const chave = String(id) + ':' + acao;
@@ -6888,9 +6913,14 @@ window.TropicalFirebase = (() => {
       const db = TropicalCore.loadDB();
       const p = db.pedidos.find((x) => String(x.id) === String(id));
       const tipo = p ? tipoPedido(p) : '';
+      if (acao === 'entregue' && tipo === 'Delivery') {
+        /* 23/12: no delivery, só o motoboy marca Entregue, com o código do cliente. */
+        acoesTravadas.delete(chave);
+        window.alert('No delivery, quem marca “Entregue” é só o motoboy, digitando o código de 4 dígitos do cliente. A cozinha/ADM não conclui entrega de delivery por aqui. Mesa e retirada continuam normais no balcão.');
+        render(); return;
+      }
       const invalido = !p || !tr.de.includes(statusNorm(p))
-        || (acao === 'saiu' && tipo !== 'Delivery')
-        || (acao === 'entregue' && statusNorm(p) === 'Pedido pronto' && tipo === 'Delivery');
+        || (acao === 'saiu' && tipo !== 'Delivery');
       if (invalido) { acoesTravadas.delete(chave); if (p) window.alert('Este pedido está em "' + (p.status || '?') + '" e não pode ir para "' + tr.para + '" agora.'); render(); return; }
       if (acao === 'saiu') {
         const ativos = motoboysAtivosReais(db);
@@ -6915,24 +6945,6 @@ window.TropicalFirebase = (() => {
           return;
         }
         escolhaMotoboy.delete(String(id));
-      }
-      if (acao === 'entregue' && tipo === 'Delivery' && statusNorm(p) === 'Saiu para entrega') {
-        /* Código do cliente: conferir aqui ou registrar o contorno. */
-        const codigo = codigoEntregaCozinha(p);
-        const digitado = window.prompt('Código de entrega do cliente (4 dígitos).\nDeixe em branco só se for confirmar SEM código — isso fica registrado no pedido.', '');
-        if (digitado === null) { acoesTravadas.delete(chave); return; }
-        const dig = String(digitado).replace(/\D/g, '');
-        if (dig && dig === codigo) {
-          p.codigoConfirmadoEm = new Date().toISOString();
-          p.codigoConfirmadoPor = 'cozinha';
-          delete p.entregaSemCodigo;
-        } else {
-          const motivo = dig ? 'O código digitado não confere. ' : '';
-          if (!window.confirm(motivo + 'Confirmar a entrega SEM o código do cliente? Fica registrado no pedido (quem confirmou e quando).')) { acoesTravadas.delete(chave); return; }
-          p.entregaSemCodigo = true;
-          p.confirmadoSemCodigoEm = new Date().toISOString();
-          p.confirmadoSemCodigoPor = 'cozinha';
-        }
       }
       p.status = tr.para;
       p[tr.campo] = new Date().toISOString();
@@ -7233,6 +7245,11 @@ window.TropicalFirebase = (() => {
         document.getElementById('empSem' + i + 'Fechado').checked = d.fechado === true;
       }
       document.getElementById('empFeriados').value = serializarFeriados(e.feriados);
+      { const _som = (e.somAlerta && typeof e.somAlerta === 'object') ? e.somAlerta : {};
+        const _st = document.getElementById('empSomTipo'); if (_st) _st.value = _som.som || 'sino';
+        const _sr = document.getElementById('empSomRepeticoes'); if (_sr) _sr.value = String(_som.repeticoes ?? 0);
+        const _sv = document.getElementById('empSomVolume'); if (_sv) _sv.value = String(_som.volume ?? 80);
+        const _svt = document.getElementById('empSomVolumeTxt'); if (_svt) _svt.textContent = String(_som.volume ?? 80); }
       /* Manual manda; sem manual, flag legada fechada aparece como
          "Forçar fechada" para salvar não reabrir a loja sem querer. */
       const legadoFechada = e.aberto === false || e.fechado === true || e.aceitandoPedidos === false;
@@ -7341,6 +7358,11 @@ window.TropicalFirebase = (() => {
         pixChave, pixNome, pixCidade,
         horariosSemana: horariosLidos.valor,
         feriados: feriadosLidos.valor,
+        somAlerta: {
+          som: (document.getElementById('empSomTipo') || {}).value || 'sino',
+          repeticoes: Number((document.getElementById('empSomRepeticoes') || {}).value ?? 0),
+          volume: Number((document.getElementById('empSomVolume') || {}).value ?? 80)
+        },
         lojaAbertaManual,
         aberto, aceitandoPedidos: aberto, fechado: !aberto,
         lat, lng
@@ -7356,6 +7378,14 @@ window.TropicalFirebase = (() => {
       setTimeout(() => okSpan.classList.add('hidden'), 2400);
     });
 
+    { const _bv = document.getElementById('empSomVolume');
+      if (_bv) _bv.addEventListener('input', () => { const t = document.getElementById('empSomVolumeTxt'); if (t) t.textContent = _bv.value; });
+      const _bt = document.getElementById('empSomTestar');
+      if (_bt) _bt.addEventListener('click', () => {
+        const tipo = (document.getElementById('empSomTipo') || {}).value || 'sino';
+        const vol = Number((document.getElementById('empSomVolume') || {}).value ?? 80);
+        if (window.TLSom) { TLSom.desbloquear(); TLSom.tocar(tipo, vol); }
+      }); }
     document.getElementById('impressoraForm').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const cfg = lerFormImpressora(true);
@@ -7717,9 +7747,8 @@ window.TropicalFirebase = (() => {
         const nomeMoto = p.motoboyNome || (typeof p.motoboy === 'string' ? p.motoboy : ((p.motoboy || {}).nome || ''));
         if (nomeMoto) add('Motoboy: ' + nomeMoto);
         if (tipoPedido(p) === 'Delivery') {
-          let hCod = 0; const baseCod = String(p.id || '');
-          for (let i = 0; i < baseCod.length; i++) hCod = (hCod * 31 + baseCod.charCodeAt(i)) >>> 0;
-          add('Codigo de entrega: ' + String(1000 + (hCod % 9000)));
+          /* O código de entrega NUNCA vai impresso no cupom: só o cliente sabe. */
+          add('Entrega: pedir o codigo ao cliente (so ele sabe)');
         }
         L.push(linha);
         (Array.isArray(p.itens) ? p.itens : []).forEach(i => {
@@ -8503,5 +8532,633 @@ window.TropicalFirebase = (() => {
   })();
   </script>
   <!-- PWA-TROPICAL:fim -->
+<!-- RODADA-20261223:inicio (baixar app Android/iPhone, sons de alerta, piscadas, arrastar p/ confirmar) -->
+<style>
+  .tl-baixar-bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .tl-baixar-btn{flex:1 1 150px;min-height:52px;border-radius:14px;border:2px solid #7f1d2d;background:#7f1d2d;color:#fff;font:800 16px/1.2 system-ui,sans-serif;padding:10px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+  .tl-baixar-btn.iphone{background:#fff;color:#7f1d2d}
+  .tl-baixar-btn:focus-visible,.tl-guia button:focus-visible,.tl-guia a:focus-visible{outline:3px solid #c2410c;outline-offset:2px}
+  .tl-baixar-nota{flex:1 1 100%;font-size:13px;font-weight:600;color:#5b4a3f}
+  .tl-guia-fundo{position:fixed;inset:0;background:rgba(20,10,8,.62);z-index:9998;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+  .tl-guia{background:#fff;color:#2b2118;border-radius:20px;max-width:480px;width:100%;max-height:92vh;overflow:auto;padding:20px;font:400 17px/1.5 system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  .tl-guia h2{font-size:23px;line-height:1.25;margin:0 0 8px;color:#7f1d2d}
+  .tl-guia p{margin:8px 0}
+  .tl-passo{display:flex;gap:12px;align-items:center;background:#fff8f1;border:2px solid rgba(127,29,45,.18);border-radius:16px;padding:14px;margin:10px 0;font-size:18px;font-weight:700}
+  .tl-passo .num{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:#7f1d2d;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900}
+  .tl-passo .icone{font-size:34px;line-height:1}
+  .tl-guia .grande{display:block;width:100%;min-height:56px;border-radius:14px;border:0;background:#7f1d2d;color:#fff;font:800 18px system-ui,sans-serif;padding:14px;cursor:pointer;text-align:center;text-decoration:none;margin-top:10px}
+  .tl-guia .grande.claro{background:#fff;color:#7f1d2d;border:2px solid #7f1d2d}
+  .tl-seta-safari{text-align:center;font-size:44px;line-height:1;color:#c2410c;font-weight:900}
+  .tl-link-manual{display:block;width:100%;min-height:52px;border:2px solid #7f1d2d;border-radius:12px;padding:12px;font:700 15px system-ui,sans-serif;color:#2b2118;background:#fff8f1;margin-top:8px}
+  /* Cadastro do cliente aberto: a barra Baixar app entra no modal e continua alcançável */
+  #loginOverlay{overflow-y:auto}
+  #loginOverlay>div{margin-top:auto;margin-bottom:auto}
+  #loginOverlay .tl-baixar-bar{margin:0 0 14px}
+  @keyframes tlPisca{0%,100%{box-shadow:0 0 0 0 rgba(194,65,12,.0);filter:brightness(1)}50%{box-shadow:0 0 0 6px rgba(194,65,12,.45);filter:brightness(1.18)}}
+  .tl-piscando{animation:tlPisca 1s ease-in-out infinite!important}
+  @keyframes tlAlertaPainel{0%,100%{box-shadow:inset 0 0 0 0 rgba(194,65,12,0)}50%{box-shadow:inset 0 0 0 6px rgba(194,65,12,.85)}}
+  body.tl-alerta-ativo{animation:tlAlertaPainel 1s ease-in-out infinite}
+  .tl-ativar-som{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9996;max-width:480px;margin:0 auto;min-height:56px;border-radius:16px;border:2px solid #7f1d2d;background:#f59e0b;color:#1c1005;font:900 17px system-ui,sans-serif;padding:14px;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+  .tl-arrastar{position:relative;border-radius:999px;background:linear-gradient(90deg,#7f1d2d,#c2410c);min-height:60px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;margin-top:4px}
+  .tl-arrastar-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:800 16px system-ui,sans-serif;padding:0 64px;text-align:center;pointer-events:none}
+  .tl-arrastar-bola{position:absolute;top:4px;left:4px;width:52px;height:52px;border-radius:50%;background:#fff;color:#7f1d2d;border:0;font-size:26px;font-weight:900;cursor:grab;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:none}
+  .tl-arrastar-bola:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+  .tl-arrastar.feito{background:#15803d}
+  #tlConfete{position:fixed;inset:0;pointer-events:none;z-index:9999}
+  @media (prefers-reduced-motion: reduce){
+    .tl-piscando,body.tl-alerta-ativo{animation:none!important;outline:4px solid #c2410c;outline-offset:2px}
+    .tl-seta-safari{animation:none!important}
+  }
+</style>
+<script>
+/* Rodada 23/12/2026 — papel: cozinha. Sem login novo: sempre online (decisão 22/12). */
+(function () {
+  'use strict';
+  var PAPEL = 'cozinha';
+  var APP_NOME = 'Tropical Cozinha';
+  var APK_NOME = 'Tropical Lanches - Cliente.apk';
+  var URL_APP = 'https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/cozinha/';
+  var reduzMovimento = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ua = navigator.userAgent || '';
+  var ehIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var ehAndroid = /android/i.test(ua);
+  var embutido = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger|Twitter/i.test(ua);
+  var navegadorIOSAlternativo = /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/i.test(ua);
+  var ehSafariIOS = ehIOS && !embutido && !navegadorIOSAlternativo && /Safari/i.test(ua);
+  function instalado() {
+    return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  }
+  function linkApp() {
+    /* Link do app sem ?mesa=N nem hash: quem instala/copia abre o cardápio
+       geral (a mesa do QR é só daquela mesa). Na página instalar.html, o
+       link é a pasta do app, nunca a própria instalar. */
+    if (location.protocol === 'https:') {
+      var caminho = location.pathname;
+      if (/\/instalar\.html$/i.test(caminho)) caminho = caminho.replace(/instalar\.html$/i, '');
+      return location.origin + caminho;
+    }
+    return URL_APP;
+  }
+
+  /* ============ Som de alerta (WebAudio, sem arquivo externo) ============ */
+  var audioCtx = null, somDesbloqueado = false;
+  var loopTimer = null, loopChave = '', vibrarTimer = null;
+  /* Repetições finitas (1/3/5/10) contam POR PEDIDO nesta sessão: tocou o
+     número configurado para aquele pedido, o polling não recomeça o som
+     dele. Só volta a tocar com pedido novo ou depois de atendido. */
+  var alertasTocados = {};
+  function cfgSom() {
+    var padrao = { som: 'sino', repeticoes: 0, volume: 80 };
+    try {
+      var db = (typeof TropicalCore !== 'undefined' && TropicalCore.loadDB) ? TropicalCore.loadDB() : null;
+      var c = db && db.empresa && db.empresa.somAlerta;
+      if (c && typeof c === 'object') {
+        if (c.som) padrao.som = String(c.som);
+        if (c.repeticoes !== undefined && c.repeticoes !== null && c.repeticoes !== '') padrao.repeticoes = Math.max(0, Math.min(50, Number(c.repeticoes) || 0));
+        if (c.volume !== undefined && c.volume !== null && c.volume !== '') padrao.volume = Math.max(0, Math.min(100, Number(c.volume)));
+      }
+    } catch (_) {}
+    return padrao;
+  }
+  function garantirCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AC();
+    return audioCtx;
+  }
+  function nota(ctx, freq, inicio, dur, vol, tipo) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = tipo || 'sine'; o.frequency.setValueAtTime(freq, inicio);
+    g.gain.setValueAtTime(0.0001, inicio);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), inicio + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, inicio + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(inicio); o.stop(inicio + dur + 0.05);
+  }
+  function tocarSom(nome, volumePct) {
+    var ctx = garantirCtx(); if (!ctx) return false;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (_) {} }
+    var vol = 0.25 * (Math.max(0, Math.min(100, Number(volumePct))) / 100);
+    if (vol <= 0) return true;
+    var t = ctx.currentTime + 0.02;
+    try {
+      if (nome === 'sirene') {
+        for (var i = 0; i < 3; i++) { nota(ctx, 660, t + i * 0.36, 0.18, vol, 'triangle'); nota(ctx, 990, t + i * 0.36 + 0.18, 0.18, vol, 'triangle'); }
+      } else if (nome === 'campainha') {
+        [1318, 1046, 1318, 1046].forEach(function (f, i) { nota(ctx, f, t + i * 0.22, 0.3, vol, 'sine'); });
+      } else if (nome === 'apito') {
+        [0, 0.3, 0.6].forEach(function (off) { nota(ctx, 1568, t + off, 0.22, vol, 'square'); });
+      } else if (nome === 'buzina') {
+        nota(ctx, 392, t, 0.7, vol, 'sawtooth'); nota(ctx, 494, t, 0.7, vol * 0.7, 'sawtooth');
+        nota(ctx, 392, t + 0.85, 0.7, vol, 'sawtooth'); nota(ctx, 494, t + 0.85, 0.7, vol * 0.7, 'sawtooth');
+      } else { /* sino (padrão) */
+        [880, 1174, 880].forEach(function (f, i) { nota(ctx, f, t + i * 0.28, 0.42, vol, 'sine'); });
+      }
+    } catch (_) { return false; }
+    return true;
+  }
+  function pintarBotaoSom() {
+    var b = document.getElementById('tlAtivarSom');
+    if (!b) return;
+    b.hidden = somDesbloqueado;
+    if (!somDesbloqueado) b.classList.add('tl-piscando'); else b.classList.remove('tl-piscando');
+  }
+  function desbloquearSom() {
+    /* Destrava o áudio SEM tocar: quem chama toca só o som escolhido
+       (ex.: Testar som não pode tocar dois sons). */
+    var ctx = garantirCtx();
+    if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (_) {} }
+    somDesbloqueado = !!ctx;
+    try { localStorage.setItem('tl_som_ativado_' + PAPEL, '1'); } catch (_) {}
+    pintarBotaoSom();
+    return somDesbloqueado;
+  }
+  function ativarSom() {
+    desbloquearSom();
+    var cfg = cfgSom();
+    var ok = tocarSom(cfg.som, cfg.volume);
+    somDesbloqueado = !!ok;
+    pintarBotaoSom();
+    return somDesbloqueado;
+  }
+  function idsDoAlerta(chave, ids) {
+    if (ids && ids.length) return ids.map(String);
+    var resto = String(chave || '').split(':').slice(1).join(':');
+    return resto ? resto.split(',').filter(Boolean) : [String(chave || 'alerta')];
+  }
+  function pendentesDoAlerta(ids) {
+    var cfg = cfgSom();
+    if (!(cfg.repeticoes > 0)) return ids.slice(); /* contínuo: sempre toca */
+    return ids.filter(function (id) { return (alertasTocados[id] || 0) < cfg.repeticoes; });
+  }
+  function iniciarAlerta(chave, comVibracao, ids) {
+    document.body.classList.add('tl-alerta-ativo');
+    ids = idsDoAlerta(chave, ids);
+    /* Pedido que saiu da fila (atendido) sai da contagem: se voltar, apita de novo */
+    Object.keys(alertasTocados).forEach(function (id) {
+      if (ids.indexOf(id) < 0) delete alertasTocados[id];
+    });
+    if (loopChave === chave && loopTimer) return;
+    pararAlerta(true);
+    loopChave = chave;
+    document.body.classList.add('tl-alerta-ativo');
+    if (!pendentesDoAlerta(ids).length) return; /* finito já tocou: só pisca, sem recomeçar */
+    var tocarUma = function () {
+      var cfg = cfgSom();
+      var pendentes = pendentesDoAlerta(ids);
+      if (!pendentes.length) {
+        clearInterval(loopTimer); loopTimer = null;
+        if (vibrarTimer) { clearInterval(vibrarTimer); vibrarTimer = null; }
+        if (navigator.vibrate) { try { navigator.vibrate(0); } catch (_) {} }
+        return;
+      }
+      if (cfg.repeticoes > 0) pendentes.forEach(function (id) { alertasTocados[id] = (alertasTocados[id] || 0) + 1; });
+      tocarSom(cfg.som, cfg.volume);
+      if (cfg.repeticoes > 0 && !pendentesDoAlerta(ids).length) {
+        if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+        if (vibrarTimer) { clearInterval(vibrarTimer); vibrarTimer = null; }
+      }
+    };
+    tocarUma();
+    if (pendentesDoAlerta(ids).length) loopTimer = setInterval(tocarUma, 1900);
+    if (comVibracao && navigator.vibrate && pendentesDoAlerta(ids).length) {
+      var vibrar = function () { try { navigator.vibrate([350, 150, 350]); } catch (_) {} };
+      vibrar(); vibrarTimer = setInterval(vibrar, 1900);
+    } else if (comVibracao && navigator.vibrate && cfgSom().repeticoes > 0) {
+      try { navigator.vibrate([350, 150, 350]); } catch (_) {} /* finito de 1: vibra uma vez */
+    }
+  }
+  function pararAlerta(manterPiscada) {
+    if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+    if (vibrarTimer) { clearInterval(vibrarTimer); vibrarTimer = null; }
+    if (navigator.vibrate) { try { navigator.vibrate(0); } catch (_) {} }
+    loopChave = '';
+    if (!manterPiscada) document.body.classList.remove('tl-alerta-ativo');
+  }
+  window.TLSom = { tocar: tocarSom, ativar: ativarSom, desbloquear: desbloquearSom, cfg: cfgSom, iniciarAlerta: iniciarAlerta, pararAlerta: pararAlerta,
+    desbloqueado: function () { return somDesbloqueado; } };
+
+  if (PAPEL === 'cozinha' || PAPEL === 'motoboy') {
+    var btnSom = document.createElement('button');
+    btnSom.type = 'button'; btnSom.id = 'tlAtivarSom'; btnSom.className = 'tl-ativar-som';
+    btnSom.textContent = '🔔 Ativar som de alerta (toque aqui)';
+    btnSom.addEventListener('click', ativarSom);
+    document.body.appendChild(btnSom);
+    /* Qualquer toque na tela também destrava o áudio (política do navegador) */
+    document.addEventListener('pointerdown', function umaVez() {
+      if (!somDesbloqueado) { var ctx = garantirCtx(); if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (_) {} }
+        if (ctx && ctx.state === 'running') { somDesbloqueado = true; pintarBotaoSom(); } }
+    }, { passive: true });
+    pintarBotaoSom();
+  }
+
+  /* ============ Baixar app: Android + iPhone ============ */
+  var promptAndroid = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); promptAndroid = e; });
+  window.addEventListener('appinstalled', function () { fecharGuia(); pintarNotaBaixar(); });
+
+  var guiaFocoAnterior = null, guiaTeclado = null;
+  function fecharGuia() {
+    var g = document.getElementById('tlGuiaFundo'); if (g) g.remove();
+    if (guiaTeclado) { document.removeEventListener('keydown', guiaTeclado, true); guiaTeclado = null; }
+    if (guiaFocoAnterior && guiaFocoAnterior.focus) { try { guiaFocoAnterior.focus(); } catch (_) {} }
+    guiaFocoAnterior = null;
+  }
+  function abrirGuia(html) {
+    fecharGuia();
+    guiaFocoAnterior = document.activeElement;
+    var fundo = document.createElement('div');
+    fundo.className = 'tl-guia-fundo'; fundo.id = 'tlGuiaFundo';
+    fundo.innerHTML = '<div class="tl-guia" role="dialog" aria-modal="true" aria-label="Como baixar o app">' + html +
+      '<button type="button" class="grande claro" id="tlGuiaFechar">Fechar</button></div>';
+    document.body.appendChild(fundo);
+    fundo.addEventListener('click', function (e) { if (e.target === fundo) fecharGuia(); });
+    fundo.querySelector('#tlGuiaFechar').addEventListener('click', fecharGuia);
+    /* Acessibilidade: Esc fecha e o Tab fica preso dentro do guia */
+    guiaTeclado = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); fecharGuia(); return; }
+      if (e.key !== 'Tab') return;
+      var focaveis = Array.prototype.slice.call(
+        fundo.querySelectorAll('button, a[href], input, [tabindex]'))
+        .filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+      if (!focaveis.length) return;
+      var primeiro = focaveis[0], ultimo = focaveis[focaveis.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+    };
+    document.addEventListener('keydown', guiaTeclado, true);
+    var foco = fundo.querySelector('button, a'); if (foco) foco.focus();
+    return fundo;
+  }
+  function mostrarLinkManual(btn, link, navegador) {
+    /* Clipboard negou: nada de fingir sucesso — link selecionável p/ copiar na mão */
+    if (btn) btn.textContent = '📋 Copiar link do app';
+    var guia = document.querySelector('#tlGuiaFundo .tl-guia');
+    if (!guia) return;
+    var caixa = guia.querySelector('.tl-copiar-manual');
+    if (!caixa) {
+      caixa = document.createElement('div');
+      caixa.className = 'tl-copiar-manual';
+      caixa.innerHTML = '<p><strong>Não consegui copiar sozinho.</strong> Toque e segure no link abaixo, copie e cole no ' +
+        (navegador || 'Safari') + ':</p>' +
+        '<input type="text" readonly class="tl-link-manual" aria-label="Link do app para copiar manualmente" />';
+      var fechar = guia.querySelector('#tlGuiaFechar');
+      guia.insertBefore(caixa, fechar);
+    }
+    var campo = caixa.querySelector('.tl-link-manual');
+    campo.value = link;
+    campo.focus(); campo.select();
+    try { campo.setSelectionRange(0, link.length); } catch (_) {}
+  }
+  function copiarLink(btn, navegador) {
+    var link = linkApp();
+    var feito = function () { if (btn) btn.textContent = '✓ Link copiado! Cole no ' + (navegador || 'Safari'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(feito)
+        .catch(function () { mostrarLinkManual(btn, link, navegador); });
+      return;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = link; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var copiou = false;
+    try { copiou = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    if (copiou) feito(); else mostrarLinkManual(btn, link, navegador);
+  }
+  function guiaJaInstalado() {
+    abrirGuia('<h2>✓ O app já está instalado</h2><p>Você já está usando o <strong>' + APP_NOME + '</strong> pela tela inicial do aparelho. Não precisa baixar de novo.</p>');
+  }
+  function guiaIPhone() {
+    if (instalado()) return guiaJaInstalado();
+    if (ehIOS && !ehSafariIOS) {
+      var fundo = abrirGuia(
+        '<h2>Abra no Safari para baixar</h2>' +
+        '<p>No iPhone, o app só instala pelo navegador <strong>Safari</strong> (o da bússola azul). ' +
+        'Você está em outro navegador ou dentro de outro aplicativo, e por aqui não instala.</p>' +
+        '<div class="tl-passo"><span class="num">1</span><span>Toque no botão abaixo para <strong>copiar o link</strong></span></div>' +
+        '<div class="tl-passo"><span class="num">2</span><span>Abra o <strong>Safari</strong> 🧭 e cole o link na barra de cima</span></div>' +
+        '<div class="tl-passo"><span class="num">3</span><span>No Safari, toque de novo em <strong>Baixar app iPhone</strong></span></div>' +
+        '<p><strong>Não precisa de cadastro nem conta</strong> no Safari. É só abrir o link.</p>' +
+        '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>');
+      fundo.querySelector('#tlCopiarLink').addEventListener('click', function () { copiarLink(this); });
+      return;
+    }
+    var fundo2 = abrirGuia(
+      '<h2>Baixar no iPhone (Safari)</h2>' +
+      '<p>É rapidinho e <strong>não precisa de cadastro nem conta</strong> no Safari:</p>' +
+      '<div class="tl-passo"><span class="num">1</span><span class="icone">⬆️</span><span>Toque em <strong>Compartilhar</strong> (o quadrado com a seta para cima, embaixo da tela)</span></div>' +
+      '<div class="tl-passo"><span class="num">2</span><span class="icone">➕</span><span>Toque em <strong>Adicionar à Tela de Início</strong></span></div>' +
+      '<div class="tl-passo"><span class="num">3</span><span class="icone">✅</span><span>Toque em <strong>Adicionar</strong> (canto de cima)</span></div>' +
+      '<p>Pronto: o ícone do <strong>' + APP_NOME + '</strong> fica na tela inicial, igual a um app.</p>' +
+      (ehIOS ? '<div class="tl-seta-safari" aria-hidden="true">⬇</div><p style="text-align:center;font-weight:700">O botão Compartilhar fica aqui embaixo, no Safari</p>'
+             : '<p>Você não está num iPhone agora: copie o link e mande para o iPhone, abrindo no <strong>Safari</strong>.</p>' +
+               '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>'));
+    var bc = fundo2.querySelector('#tlCopiarLink');
+    if (bc) bc.addEventListener('click', function () { copiarLink(this); });
+  }
+  function guiaAndroid() {
+    if (instalado()) return guiaJaInstalado();
+    if (ehAndroid && embutido) {
+      /* Instagram/WhatsApp/Facebook embutido não tem menu ⋮ nem instala:
+         orienta abrir no Chrome, igual ao iOS com o Safari. */
+      var fundoEmb = abrirGuia(
+        '<h2>Abra no Chrome para baixar</h2>' +
+        '<p>Você está dentro de outro aplicativo (Instagram, WhatsApp ou Facebook) e por aqui <strong>não instala</strong> — não tem o menu de instalar.</p>' +
+        '<div class="tl-passo"><span class="num">1</span><span>Toque no botão abaixo para <strong>copiar o link</strong></span></div>' +
+        '<div class="tl-passo"><span class="num">2</span><span>Abra o <strong>Chrome</strong> e cole o link na barra de cima</span></div>' +
+        '<div class="tl-passo"><span class="num">3</span><span>No Chrome, toque de novo em <strong>Baixar app Android</strong></span></div>' +
+        '<p><strong>Não precisa de cadastro nem conta</strong> no Chrome. É só abrir o link.</p>' +
+        '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>');
+      fundoEmb.querySelector('#tlCopiarLink').addEventListener('click', function () { copiarLink(this, 'Chrome'); });
+      return;
+    }
+    if (promptAndroid) {
+      var p = promptAndroid; promptAndroid = null;
+      try { var r = p.prompt(); if (r && r.catch) r.catch(function () {}); } catch (_) {}
+      if (p.userChoice) p.userChoice.then(function (escolha) {
+        if (!escolha || escolha.outcome !== 'accepted') guiaAndroidManual();
+      }).catch(guiaAndroidManual);
+      return;
+    }
+    guiaAndroidManual();
+  }
+  function guiaAndroidManual() {
+    var apkHref = encodeURIComponent(APK_NOME);
+    abrirGuia(
+      '<h2>Baixar no Android</h2>' +
+      '<div class="tl-passo"><span class="num">1</span><span>Toque no menu <strong>⋮</strong> do navegador (canto de cima)</span></div>' +
+      '<div class="tl-passo"><span class="num">2</span><span>Toque em <strong>Instalar app</strong> (ou <strong>Adicionar à tela inicial</strong>)</span></div>' +
+      '<div class="tl-passo"><span class="num">3</span><span>Confirme em <strong>Instalar</strong></span></div>' +
+      '<p>Não apareceu essa opção? Baixe o arquivo do app (APK) e toque nele para instalar. ' +
+      'O Android pode pedir permissão para instalar — é o app oficial da loja.</p>' +
+      '<a class="grande" href="' + apkHref + '" download>⬇ Baixar o APK do ' + APP_NOME + '</a>' +
+      '<p>Se o APK não baixar por aqui, peça o arquivo para a loja no WhatsApp.</p>');
+  }
+  function pintarNotaBaixar() {
+    var nota = document.getElementById('tlBaixarNota');
+    if (nota && instalado()) nota.textContent = '✓ App já instalado neste aparelho.';
+  }
+  window.TLBaixar = { android: guiaAndroid, iphone: guiaIPhone, instalado: instalado };
+
+  if (PAPEL === 'cliente' || PAPEL === 'motoboy') {
+    var barra = document.createElement('div');
+    barra.className = 'tl-baixar-bar'; barra.id = 'tlBaixarBar';
+    barra.innerHTML =
+      '<button type="button" class="tl-baixar-btn" id="tlBaixarAndroid">⬇ Baixar app Android</button>' +
+      '<button type="button" class="tl-baixar-btn iphone" id="tlBaixarIPhone">⬇ Baixar app iPhone</button>' +
+      '<span class="tl-baixar-nota" id="tlBaixarNota">Instale na tela inicial: abre igual a um app, sem cadastro.</span>';
+    var ancora = document.getElementById('btnInstalarApp');
+    var destinoNormal = null; /* onde a barra mora com o app aberto */
+    if (PAPEL === 'motoboy') {
+      var cab = document.querySelector('#motoApp header');
+      if (cab && cab.parentNode) { cab.parentNode.insertBefore(barra, cab.nextSibling); destinoNormal = barra; }
+      else document.body.appendChild(barra);
+    } else if (ancora && ancora.parentNode) {
+      ancora.parentNode.parentNode.insertBefore(barra, ancora.parentNode.nextSibling);
+      destinoNormal = barra;
+    } else document.body.appendChild(barra);
+    /* 1ª abertura: baixar app tem de ser alcançável de verdade.
+       Cliente: com o cadastro aberto, a barra entra no modal (por cima de
+       tudo); fechou o cadastro, volta para o cardápio. Motoboy: antes do
+       login, a barra entra no cartão de login; logou, volta para o painel. */
+    var marcador = document.createComment('tl-baixar-bar');
+    if (barra.parentNode) barra.parentNode.insertBefore(marcador, barra);
+    function moverBarraBaixar() {
+      var alvo = null;
+      if (PAPEL === 'cliente') {
+        var overlay = document.getElementById('loginOverlay');
+        if (overlay && !overlay.classList.contains('hidden')) {
+          var cartao = overlay.querySelector(':scope > div');
+          var formLogin = document.getElementById('loginForm');
+          if (cartao && formLogin) alvo = { pai: cartao, antesDe: formLogin };
+        }
+      } else if (PAPEL === 'motoboy') {
+        var login = document.getElementById('loginMoto');
+        var app = document.getElementById('motoApp');
+        var logado = app && !app.classList.contains('hidden');
+        if (!logado && login && !login.classList.contains('hidden')) {
+          var cartaoMoto = login.querySelector(':scope > div');
+          var formMoto = document.getElementById('motoLoginForm');
+          if (cartaoMoto && formMoto) alvo = { pai: cartaoMoto, antesDe: formMoto };
+        }
+      }
+      if (alvo) {
+        if (barra.parentNode !== alvo.pai || barra.nextSibling !== alvo.antesDe)
+          alvo.pai.insertBefore(barra, alvo.antesDe);
+      } else if (marcador.parentNode && barra.parentNode !== marcador.parentNode) {
+        marcador.parentNode.insertBefore(barra, marcador.nextSibling);
+      }
+    }
+    moverBarraBaixar();
+    setInterval(moverBarraBaixar, 500);
+    if (window.MutationObserver) {
+      var obsBarra = new MutationObserver(moverBarraBaixar);
+      ['loginOverlay', 'loginMoto', 'motoApp'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) obsBarra.observe(el, { attributes: true, attributeFilter: ['class'] });
+      });
+    }
+    barra.querySelector('#tlBaixarAndroid').addEventListener('click', guiaAndroid);
+    barra.querySelector('#tlBaixarIPhone').addEventListener('click', guiaIPhone);
+    /* O botão antigo "Instalar app" abre o mesmo guia, conforme o aparelho */
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('#btnInstalarApp') : null;
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      if (ehIOS) guiaIPhone(); else guiaAndroid();
+    }, true);
+    pintarNotaBaixar();
+  }
+
+  /* ============ Cliente: GPS piscando + arrastar p/ confirmar + confete ============ */
+  if (PAPEL === 'cliente') {
+    var btnGps = document.getElementById('btnUsarGPS');
+    setInterval(function () {
+      if (!btnGps) return;
+      var compartilhado = false;
+      /* Qualquer localização confirmada para a piscada: GPS ou ponto do endereço */
+      try { compartilhado = !!(typeof destinoCoordsAtual !== 'undefined' && destinoCoordsAtual && destinoCoordsAtual.confirmado); } catch (_) {}
+      btnGps.classList.toggle('tl-piscando', !compartilhado);
+      btnGps.setAttribute('aria-label', compartilhado ? 'Localização compartilhada' : 'Usar minha localização atual (recomendado para a entrega)');
+    }, 600);
+
+    var form = document.getElementById('checkoutForm');
+    var btnSubmit = document.getElementById('btnSubmitPedido');
+    if (form && btnSubmit && !document.getElementById('tlArrastar')) {
+      var trilho = document.createElement('div');
+      trilho.className = 'tl-arrastar tl-piscando'; trilho.id = 'tlArrastar';
+      trilho.innerHTML = '<span class="tl-arrastar-txt">Arraste para finalizar o pedido ➜</span>' +
+        '<button type="button" class="tl-arrastar-bola" id="tlArrastarBola" role="slider" aria-label="Arraste para finalizar o pedido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">➜</button>';
+      btnSubmit.parentNode.insertBefore(trilho, btnSubmit);
+      var notaAcessivel = document.createElement('p');
+      notaAcessivel.style.cssText = 'font-size:12px;color:#7a6a5f;text-align:center;margin:2px 0 0';
+      notaAcessivel.textContent = 'Não consegue arrastar? Toque no botão “Finalizar Pedido” abaixo.';
+      btnSubmit.parentNode.insertBefore(notaAcessivel, btnSubmit.nextSibling);
+      var bola = trilho.querySelector('#tlArrastarBola');
+      var arrastando = false, inicioX = 0, posBola = 0, confirmadoArrastar = false;
+      function maxX() { return Math.max(0, trilho.clientWidth - bola.offsetWidth - 8); }
+      function pintarBola(x) {
+        posBola = Math.max(0, Math.min(maxX(), x));
+        bola.style.transform = 'translateX(' + posBola + 'px)';
+        bola.setAttribute('aria-valuenow', String(maxX() ? Math.round(posBola / maxX() * 100) : 0));
+      }
+      function resetarArrastar() {
+        confirmadoArrastar = false; arrastando = false;
+        trilho.classList.remove('feito'); trilho.classList.add('tl-piscando');
+        trilho.querySelector('.tl-arrastar-txt').textContent = 'Arraste para finalizar o pedido ➜';
+        bola.style.transition = reduzMovimento ? 'none' : 'transform .25s ease';
+        pintarBola(0);
+        setTimeout(function () { bola.style.transition = ''; }, 300);
+      }
+      function explodirConfete() {
+        var canvas = document.createElement('canvas');
+        canvas.id = 'tlConfete'; canvas.width = innerWidth; canvas.height = innerHeight;
+        document.body.appendChild(canvas);
+        var ctx = canvas.getContext('2d');
+        var cores = ['#7f1d2d', '#c2410c', '#f59e0b', '#15803d', '#fff1e6'];
+        var pecas = [], cx = innerWidth / 2, cy = innerHeight * 0.72;
+        var qtd = reduzMovimento ? 24 : 130;
+        for (var i = 0; i < qtd; i++) {
+          var ang = Math.random() * Math.PI * 2, vel = 3 + Math.random() * 9;
+          pecas.push({ x: cx, y: cy, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel - 5,
+            r: 3 + Math.random() * 5, cor: cores[i % cores.length], giro: Math.random() * 6.28, vg: (Math.random() - 0.5) * 0.3 });
+        }
+        var inicio = performance.now();
+        (function quadro(agora) {
+          var t = (agora - inicio) / 1000;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          pecas.forEach(function (p) {
+            p.x += p.vx; p.y += p.vy; p.vy += reduzMovimento ? 0.05 : 0.28; p.giro += p.vg;
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.giro);
+            ctx.fillStyle = p.cor; ctx.globalAlpha = Math.max(0, 1 - t / 1.6);
+            ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
+          });
+          if (t < 1.7) requestAnimationFrame(quadro); else canvas.remove();
+        })(inicio);
+        canvas.dataset.explodiu = '1';
+        window.__tlConfeteExplodiu = (window.__tlConfeteExplodiu || 0) + 1;
+      }
+      function confirmarArrastando() {
+        if (confirmadoArrastar) return; /* trava duplo envio */
+        confirmadoArrastar = true;
+        trilho.classList.add('feito'); trilho.classList.remove('tl-piscando');
+        trilho.querySelector('.tl-arrastar-txt').textContent = '✓ Confirmando seu pedido…';
+        pintarBola(maxX());
+        explodirConfete();
+        setTimeout(function () {
+          if (form.requestSubmit) form.requestSubmit(); else btnSubmit.click();
+          /* Se a validação barrar (erro na tela), o trilho volta para tentar de novo */
+          setTimeout(function () {
+            var err = document.getElementById('formErro');
+            var gaveta = document.getElementById('cartDrawer');
+            var barrado = (err && !err.classList.contains('hidden') && err.textContent.trim()) ||
+              (!btnSubmit.disabled && document.getElementById('btnSubmitTxt').textContent === 'Finalizar Pedido' && form.offsetParent !== null && gaveta && !gaveta.classList.contains('hidden'));
+            /* Barrado: volta p/ tentar de novo. Sucesso (sacola fechou):
+               reseta já, para o próximo pedido arrastar de novo. */
+            if (barrado || (gaveta && gaveta.classList.contains('hidden'))) resetarArrastar();
+          }, 1400);
+        }, reduzMovimento ? 60 : 550);
+      }
+      bola.addEventListener('pointerdown', function (e) {
+        if (confirmadoArrastar) return;
+        arrastando = true; inicioX = e.clientX - posBola;
+        bola.setPointerCapture && e.pointerId !== undefined && bola.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      bola.addEventListener('pointermove', function (e) {
+        if (!arrastando) return;
+        pintarBola(e.clientX - inicioX);
+        if (maxX() && posBola >= maxX() * 0.92) { arrastando = false; confirmarArrastando(); }
+      });
+      function soltar() {
+        if (!arrastando) return;
+        arrastando = false;
+        if (maxX() && posBola >= maxX() * 0.75) confirmarArrastando(); else resetarArrastar();
+      }
+      bola.addEventListener('pointerup', soltar);
+      bola.addEventListener('pointercancel', soltar);
+      bola.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); confirmarArrastando(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); pintarBola(posBola + maxX() * 0.25); if (posBola >= maxX() * 0.92) confirmarArrastando(); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); pintarBola(posBola - maxX() * 0.25); }
+        else if (e.key === 'End') { e.preventDefault(); confirmarArrastando(); }
+      });
+      /* Reabrir a sacola sempre devolve o trilho pronto (2º, 3º pedido…) */
+      var abrirCarrinhoOriginal = window.abrirCarrinho;
+      if (typeof abrirCarrinhoOriginal === 'function') {
+        window.abrirCarrinho = function () {
+          var r = abrirCarrinhoOriginal.apply(this, arguments);
+          if (confirmadoArrastar || trilho.classList.contains('feito')) resetarArrastar();
+          return r;
+        };
+      }
+      var gavetaEstavaAberta = false;
+      setInterval(function () {
+        var gaveta = document.getElementById('cartDrawer');
+        var aberta = !!(gaveta && !gaveta.classList.contains('hidden'));
+        if (aberta && !gavetaEstavaAberta && (confirmadoArrastar || trilho.classList.contains('feito')))
+          resetarArrastar();
+        gavetaEstavaAberta = aberta;
+      }, 400);
+      window.TLArrastar = { resetar: resetarArrastar, confirmar: confirmarArrastando, confete: explodirConfete };
+    }
+  }
+
+  /* ============ Alertas por papel (polling leve sobre a base local/sincronizada) ============ */
+  function pedidosLocais() {
+    try {
+      var db = (typeof TropicalCore !== 'undefined' && TropicalCore.loadDB) ? TropicalCore.loadDB() : null;
+      return { db: db, pedidos: (db && db.pedidos) || [] };
+    } catch (_) { return { db: null, pedidos: [] }; }
+  }
+  function statusTxt(p) {
+    return String((p && p.status) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+  if (PAPEL === 'cozinha') {
+    setInterval(function () {
+      var aguardando = pedidosLocais().pedidos.filter(function (p) {
+        return p && !p.arquivado && statusTxt(p).indexOf('recebido') >= 0;
+      });
+      if (aguardando.length) {
+        var ids = aguardando.map(function (p) { return String(p.id); }).sort();
+        iniciarAlerta('cozinha:' + ids.join(','), false, ids);
+      } else pararAlerta();
+    }, 1200);
+  }
+  if (PAPEL === 'motoboy') {
+    setInterval(function () {
+      var logado = false;
+      try { logado = (typeof motoAtual !== 'undefined' && !!motoAtual); } catch (_) {}
+      if (!logado) { pararAlerta(); return; }
+      var base = pedidosLocais();
+      var aguardando = base.pedidos.filter(function (p) {
+        if (!p || p.arquivado) return false;
+        var st = statusTxt(p);
+        if (st.indexOf('cancel') >= 0 || st.indexOf('conclu') >= 0 || st.indexOf('entregue') >= 0) return false;
+        var pronto = st.indexOf('pronto') >= 0;
+        if (!pronto) return false;
+        /* Mesma classificação do painel (ehDelivery): retirada/mesa legados
+           sem modalidade NÃO são delivery e não apitam sem card. */
+        var delivery = (typeof ehDelivery === 'function') ? ehDelivery(p)
+          : /entrega|delivery/i.test(String(p.modalidade || p.tipo || ''));
+        if (!delivery) return false;
+        var semDono = (typeof temDono === 'function') ? !temDono(p)
+          : !(p.motoboyId || p.motoboyNome || (typeof p.motoboy === 'string' && p.motoboy.trim()));
+        if (semDono) return true;
+        /* Já atribuída a mim pela cozinha e ainda não aceitei/atendi: apita igual */
+        var minha = (typeof ehMinhaCorrida === 'function')
+          ? ehMinhaCorrida(p, base.db && base.db.motoboys) : false;
+        return minha && !p.aceitoEm && !p.coletadoEm;
+      });
+      if (aguardando.length) {
+        var idsMoto = aguardando.map(function (p) { return String(p.id); }).sort();
+        iniciarAlerta('motoboy:' + idsMoto.join(','), true, idsMoto);
+      } else pararAlerta();
+    }, 1200);
+  }
+})();
+</script>
+<!-- RODADA-20261223:fim -->
 </body>
 </html>
