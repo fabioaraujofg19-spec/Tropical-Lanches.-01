@@ -3,7 +3,7 @@
    com fallback para o shell em cache offline; estáticos do próprio domínio
    stale-while-revalidate; Firebase/OSM/externos nunca são cacheados aqui
    (pedidos e fila continuam no app, sem interferência). */
-const VERSAO = 'tl-motoboy-pwa-v8-20261222';
+const VERSAO = 'tl-motoboy-pwa-v10-20261223';
 const CACHE_SHELL = VERSAO + '-shell';
 const CACHE_RUNTIME = VERSAO + '-runtime';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
@@ -53,13 +53,19 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (req.mode === 'navigate') {
+    // Só a navegação do app (raiz ou index.html, com ou sem ?mesa=N) vira
+    // shell offline. Visitar instalar.html NUNCA sobrescreve o index.
+    const ehApp = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
     e.respondWith((async () => {
       try {
         const resp = await fetch(req);
-        const c = await caches.open(CACHE_SHELL);
-        c.put('./index.html', resp.clone());
+        if (ehApp && resp && resp.ok) {
+          const c = await caches.open(CACHE_SHELL);
+          c.put('./index.html', resp.clone());
+        }
         return resp;
       } catch (_) {
+        if (!ehApp) return Response.error();
         const c = await caches.open(CACHE_SHELL);
         return (await c.match('./index.html', { ignoreSearch: true }))
           || (await c.match('./', { ignoreSearch: true }))
@@ -68,6 +74,9 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
+
+  // instalar.html e APK ficam fora do cache (shell é só o app)
+  if (url.pathname.endsWith('/instalar.html') || url.pathname.endsWith('.apk')) return;
 
   // Estáticos do próprio domínio (manifest, ícones): stale-while-revalidate
   e.respondWith(caches.open(CACHE_SHELL).then(async (c) => {
