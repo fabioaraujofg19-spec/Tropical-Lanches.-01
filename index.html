@@ -1606,7 +1606,8 @@ window.TropicalFirebase = (() => {
     'pendenteEnvio', 'pendenteEnvioEm', 'motoboyAuthUid', 'disponivelMotoboy',
     'entregaBalcao', 'entregaResponsavel', 'saiuSemMotoboyEm', 'entregaSemCodigo',
     'confirmadoSemCodigoPor', 'confirmadoSemCodigoEm', 'codigoConfirmadoPor', 'codigoConfirmadoEm',
-    'codigoEntrega', 'codigoTentativasErradas', 'codigoBloqueadoAte'];
+    'codigoEntrega', 'codigoTentativasErradas', 'codigoBloqueadoAte',
+    'motoboyNaPorta', 'motoboyNaPortaEm', 'motoboyNaPortaPorId'];
   const RANK_STATUS = {
     'Pedido recebido': 1, 'Em preparação': 2, 'Preparando': 2, 'Pedido pronto': 3, 'Pronto': 3,
     'Motoboy a caminho': 4, 'Saiu para entrega': 4, 'Entrega concluída': 5, 'Entregue': 5, 'Concluído': 5
@@ -2668,7 +2669,8 @@ window.TropicalFirebase = (() => {
            tenta só os clássicos para não travar o status. */
         const classicos = ['status','atualizadoEm','_syncEm','historico','motoboyId','motoboyNome','motoboy',
           'aceitoEm','coletadoEm','saiuEm','entregueEm','entreguePor','entreguePorId',
-          'localizacaoMotoboy','motoboyLat','motoboyLng','progresso','arquivado','arquivadoEm'];
+          'localizacaoMotoboy','motoboyLat','motoboyLng','progresso','arquivado','arquivadoEm',
+          'motoboyNaPorta','motoboyNaPortaEm','motoboyNaPortaPorId'];
         const parcial2 = {};
         classicos.forEach((k) => { if (parcial[k] !== undefined) parcial2[k] = parcial[k]; });
         /* Sem update vazio e sem repetir a tentativa idêntica que a nuvem
@@ -5333,11 +5335,20 @@ function garantirMapa(){
   if (mapaRastreio || typeof L === 'undefined') return mapaRastreio;
   mapaRastreio = L.map('rastreioMapa', { zoomControl:false, scrollWheelZoom:false, dragging:false, tap:true })
     .setView([TropicalCore.LOJA.lat, TropicalCore.LOJA.lng], 14);
-  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
+  const tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    maxZoom:20, subdomains:'abcd', referrerPolicy:'strict-origin-when-cross-origin',
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' });
   let errosTile = 0;
-  tiles.on('tileerror', () => { if (++errosTile >= 4) $('mapaFallback').classList.remove('hidden'); });
-  tiles.on('tileload', () => { errosTile = 0; $('mapaFallback').classList.add('hidden'); });
+  tiles.on('tileerror', (e) => {
+    if (e && e.tile) e.tile.style.visibility = 'hidden';
+    if (++errosTile >= 3) {
+      try { mapaRastreio.removeLayer(tiles); } catch (_) {}
+      const fb = $('mapaFallback');
+      fb.textContent = 'Mapa de fundo indisponível agora — rota e endereço seguem aqui';
+      fb.classList.remove('hidden');
+    }
+  });
+  tiles.on('tileload', () => { errosTile = 0; });
   tiles.addTo(mapaRastreio);
   L.control.zoom({ position:'bottomleft' }).addTo(mapaRastreio);
   camadasRastreio = L.layerGroup().addTo(mapaRastreio);
@@ -6714,5 +6725,512 @@ else iniciar();
 })();
 </script>
 <!-- RODADA-20261223:fim -->
+<!-- RODADA-20261224:inicio (fechar visivel, GPS verde, mapa CARTO, codigo grande, na porta, zerar motoboy) -->
+<style>
+  /* 1) Botao FECHAR (X) bem visivel em modais/sheets (24/12/2026) */
+  .tl-fechar-x{
+    width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;
+    border-radius:999px!important;background:#7f1d2d!important;color:#fff!important;
+    border:3px solid #fff!important;box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 0 2px #7f1d2d!important;
+    display:inline-grid!important;place-items:center!important;cursor:pointer!important;
+    font-size:26px!important;font-weight:900!important;line-height:1!important;z-index:60!important;
+    flex:0 0 auto!important;padding:0!important;opacity:1!important;visibility:visible!important;
+  }
+  .tl-fechar-x i{font-size:22px!important;color:#fff!important}
+  .tl-fechar-x:active{transform:scale(.94)}
+  .tl-fechar-x:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+  #tlGuiaFechar{min-height:52px!important;background:#7f1d2d!important;color:#fff!important;
+    border:3px solid #fff!important;box-shadow:0 6px 18px rgba(0,0,0,.4)!important;
+    font-weight:900!important;font-size:17px!important;border-radius:14px!important}
+  /* 2) GPS compartilhado: verde, sem piscar */
+  #btnUsarGPS.tl-gps-ok{background:#15803d!important;color:#fff!important;
+    border:2px solid #14532d!important;box-shadow:0 6px 18px rgba(21,128,61,.45)!important;
+    animation:none!important}
+  #btnUsarGPS.tl-gps-ok i{color:#fff!important}
+  /* 3) Mapa: fundo limpo se tiles falharem (sem grade 403) */
+  .leaflet-container{background:#f3ede4!important}
+  .tl-mapa-aviso{background:#fff7ed;color:#7c2d12;border:1px solid #fdba74;border-radius:10px;
+    padding:8px 10px;font-size:12px;font-weight:700;margin-top:6px}
+  /* 4) Codigo de entrega em destaque no rastreio */
+  .tl-codigo-box{display:block!important;width:100%!important;text-align:center!important;
+    background:#7f1d2d!important;color:#fff!important;border:3px solid #f59e0b!important;
+    border-radius:18px!important;padding:16px 12px!important;margin:10px 0!important;
+    box-shadow:0 10px 26px rgba(127,29,45,.35)!important}
+  .tl-codigo-box .tl-codigo-rotulo{display:block;font-size:13px;font-weight:900;letter-spacing:.08em;color:#fde68a}
+  .tl-codigo-box #codigoEntregaTxt{display:block;font-size:46px!important;font-weight:900!important;
+    letter-spacing:.35em!important;text-indent:.35em;color:#fff!important;line-height:1.15!important}
+  .tl-codigo-box .tl-codigo-ajuda{display:block;font-size:15px;font-weight:800;color:#fff;margin-top:4px}
+  /* 5) Banner "na sua porta" (cliente) */
+  #tlNaPortaBanner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));
+    z-index:45;pointer-events:none;max-width:560px;margin:0 auto;background:#15803d;color:#fff;
+    border:3px solid #fff;border-radius:18px;padding:16px;box-shadow:0 14px 36px rgba(0,0,0,.45);
+    font:800 18px/1.4 system-ui,sans-serif;text-align:center;animation:tlPortaPisca 1s ease-in-out infinite}
+  @keyframes tlPortaPisca{0%,100%{filter:brightness(1);transform:scale(1)}50%{filter:brightness(1.25);transform:scale(1.02)}}
+  @media (prefers-reduced-motion: reduce){#tlNaPortaBanner{animation:none;outline:4px solid #f59e0b}}
+  /* 5/6) Motoboy: na porta + zerar */
+  .tl-btn-porta{width:100%;min-height:56px;border-radius:14px;border:3px solid #14532d;
+    background:#16a34a;color:#fff;font:900 17px system-ui,sans-serif;cursor:pointer;
+    box-shadow:0 8px 20px rgba(22,163,74,.4);margin-top:10px;padding:12px}
+  .tl-btn-porta:disabled{background:#15803d;opacity:.85;cursor:default;box-shadow:none}
+  .tl-zerar-wrap{margin:16px 0 8px;text-align:center}
+  .tl-btn-zerar{min-height:52px;border-radius:14px;border:2px solid #b91c1c;background:#fff;
+    color:#b91c1c;font:900 15px system-ui,sans-serif;cursor:pointer;padding:12px 18px;width:100%}
+  .tl-zerar-nota{font-size:12px;color:#7a6a5f;margin-top:6px}
+  #tlZerarFundo{position:fixed;inset:0;z-index:9999;background:rgba(20,10,5,.62);
+    display:grid;place-items:center;padding:16px}
+  .tl-zerar-caixa{background:#fff;color:#2a1a12;border-radius:20px;max-width:460px;width:100%;
+    padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.45);font:400 15px/1.5 system-ui,sans-serif;position:relative}
+  .tl-zerar-caixa h3{margin:0 56px 10px 0;font-size:20px}
+  .tl-zerar-caixa .tl-fechar-x{position:absolute;top:12px;right:12px}
+  .tl-zerar-caixa input{width:100%;min-height:52px;border:2px solid #7f1d2d;border-radius:12px;
+    padding:10px 12px;font-size:18px;font-weight:800;text-transform:uppercase;box-sizing:border-box}
+  .tl-zerar-acoes{display:grid;gap:10px;margin-top:16px}
+  .tl-zerar-acoes button{min-height:54px;border-radius:14px;font:900 16px system-ui,sans-serif;cursor:pointer}
+  .tl-zerar-confirmar{background:#b91c1c;color:#fff;border:2px solid #7f1d1d}
+  .tl-zerar-confirmar:disabled{opacity:.45;cursor:default}
+  .tl-zerar-cancelar{background:#fff;color:#2a1a12;border:2px solid #d6c7b8}
+  /* 7) iPhone: Compartilhar direto + guia grande */
+  #tlShareFundo{position:fixed;inset:0;z-index:9999;background:rgba(20,10,5,.62);
+    display:grid;place-items:start center;padding:16px;overflow-y:auto}
+  .tl-share-caixa{background:#fff;color:#2a1a12;border-radius:20px;max-width:480px;width:100%;
+    padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.45);font:400 16px/1.5 system-ui,sans-serif;position:relative}
+  .tl-share-caixa h3{margin:0 56px 10px 0;font-size:22px;color:#7f1d2d}
+  .tl-share-caixa .tl-fechar-x{position:absolute;top:12px;right:12px}
+  .tl-share-grande{font-size:24px;font-weight:900;line-height:1.35;background:#fff7ed;
+    border:3px solid #f59e0b;border-radius:16px;padding:16px;text-align:center}
+  .tl-share-passo{display:flex;gap:12px;align-items:center;background:#fff8f1;
+    border:2px solid rgba(127,29,45,.18);border-radius:14px;padding:12px;margin:10px 0;font-weight:700}
+  .tl-share-num{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:#7f1d2d;color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900}
+  .tl-share-btn{width:100%;min-height:60px;border-radius:14px;border:2px solid #7f1d2d;
+    background:#7f1d2d;color:#fff;font:900 18px system-ui,sans-serif;cursor:pointer;margin-top:12px}
+</style>
+<script>
+/* Rodada 24/12/2026 — papel: cliente. Sempre online, sem login ADM (22/12). */
+(function () {
+  'use strict';
+  var PAPEL = 'cliente';
+
+  /* ---------- 1) FECHAR (X) visivel ---------- */
+  function marcarFechar(raiz) {
+    try {
+      var botoes = (raiz || document).querySelectorAll('button');
+      botoes.forEach(function (b) {
+        if (b.classList.contains('tl-fechar-x')) return;
+        var rotulo = (b.getAttribute('aria-label') || '').toLowerCase();
+        var onclick = b.getAttribute('onclick') || '';
+        var texto = (b.textContent || '').trim();
+        var ehFechar = rotulo.indexOf('fechar') === 0 || /^fechar\w*\(/.test(onclick) ||
+          texto === '×' || texto === '✕' || texto === 'X' && rotulo.indexOf('fechar') >= 0;
+        if (!ehFechar) return;
+        b.classList.add('tl-fechar-x');
+        if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Fechar');
+        if (!texto || texto.length <= 2) b.innerHTML = '<span aria-hidden="true">✕</span>';
+      });
+    } catch (_) {}
+  }
+  marcarFechar(document);
+  try {
+    new MutationObserver(function () { marcarFechar(document); })
+      .observe(document.body, { childList: true, subtree: true });
+  } catch (_) {}
+
+  function dbLocal() {
+    try { return JSON.parse(localStorage.getItem('tropical_lanches_db_v1') || '{}'); }
+    catch (_) { return {}; }
+  }
+  function tsDe(v) { var t = new Date(v || '').getTime(); return Number.isFinite(t) ? t : 0; }
+  function statusDe(p) { return String((p && p.status) || ''); }
+  function encerrado(p) { return /conclu|entregue|cancel/i.test(statusDe(p)); }
+
+  /* ---------- Cliente: GPS verde + codigo grande + banner na porta ---------- */
+  if (PAPEL === 'cliente') {
+    var GPS_KEY = 'tl_gps_compartilhado_v1';
+    var btnGps = document.getElementById('btnUsarGPS');
+    var textoOriginalGps = btnGps ? btnGps.innerHTML : '';
+
+    /* Restaura localizacao valida (mesmo endereco ou campo vazio, ate 4h) */
+    try {
+      var salvoGps = JSON.parse(localStorage.getItem(GPS_KEY) || 'null');
+      var campoEnd = document.getElementById('cliEndereco');
+      var endAtual = campoEnd ? campoEnd.value.trim() : '';
+      if (salvoGps && Date.now() - Number(salvoGps.ts || 0) < 4 * 3600 * 1000 &&
+          typeof definirDestinoCoords === 'function' &&
+          (typeof destinoCoordsAtual === 'undefined' || !destinoCoordsAtual) &&
+          (!salvoGps.endBase || !endAtual || salvoGps.endBase === endAtual)) {
+        definirDestinoCoords({ lat: Number(salvoGps.lat), lng: Number(salvoGps.lng),
+          fonte: 'gps', precisao: salvoGps.precisao, confirmado: true, endBase: salvoGps.endBase || endAtual });
+      }
+    } catch (_) {}
+
+    setInterval(function () {
+      if (!btnGps) return;
+      var c = null;
+      try { c = (typeof destinoCoordsAtual !== 'undefined') ? destinoCoordsAtual : null; } catch (_) {}
+      var ok = !!(c && c.confirmado && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)));
+      if (ok) {
+        btnGps.classList.add('tl-gps-ok');
+        btnGps.classList.remove('tl-piscando', 'gps-destaque');
+        if (btnGps.getAttribute('data-tl-gps-ok') !== '1') {
+          btnGps.setAttribute('data-tl-gps-ok', '1');
+          btnGps.innerHTML = '<i class="fa-solid fa-check"></i> Localização compartilhada ✓';
+        }
+        btnGps.setAttribute('aria-label', 'Localização compartilhada');
+        if (c.fonte === 'gps') {
+          try { localStorage.setItem(GPS_KEY, JSON.stringify({ lat: Number(c.lat), lng: Number(c.lng),
+            precisao: c.precisao, endBase: c.endBase || '', ts: Date.now() })); } catch (_) {}
+        }
+      } else {
+        btnGps.classList.remove('tl-gps-ok');
+        btnGps.classList.add('tl-piscando');
+        if (btnGps.getAttribute('data-tl-gps-ok') === '1') {
+          btnGps.removeAttribute('data-tl-gps-ok');
+          btnGps.innerHTML = textoOriginalGps;
+        }
+        if (!c) { try { localStorage.removeItem(GPS_KEY); } catch (_) {} }
+      }
+    }, 500);
+
+    /* Codigo de entrega em destaque */
+    function destacarCodigo() {
+      var cod = document.getElementById('codigoEntregaTxt');
+      if (!cod || cod.closest('.tl-codigo-box')) return;
+      var caixa = cod.parentElement;
+      if (!caixa) return;
+      caixa.classList.add('tl-codigo-box');
+      caixa.classList.remove('ml-auto', 'text-right');
+      var rotulo = caixa.querySelector('span');
+      if (rotulo) { rotulo.className = 'tl-codigo-rotulo'; rotulo.textContent = 'CÓDIGO DE ENTREGA'; }
+      var ajuda = document.createElement('span');
+      ajuda.className = 'tl-codigo-ajuda';
+      ajuda.textContent = 'Mostre este código ao motoboy';
+      caixa.appendChild(ajuda);
+    }
+    destacarCodigo();
+
+    /* X bem visivel no modal de login/cadastro (so tinha "cancelar" pequeno) */
+    try {
+      var ovLogin = document.getElementById('loginOverlay');
+      var cardLogin = ovLogin && ovLogin.querySelector(':scope > div');
+      if (cardLogin && !cardLogin.querySelector('.tl-fechar-x')) {
+        cardLogin.style.position = 'relative';
+        var xLogin = document.createElement('button');
+        xLogin.type = 'button'; xLogin.className = 'tl-fechar-x';
+        xLogin.setAttribute('aria-label', 'Fechar');
+        xLogin.style.cssText = 'position:absolute;top:12px;right:12px';
+        xLogin.innerHTML = '<span aria-hidden="true">✕</span>';
+        xLogin.addEventListener('click', function () {
+          if (typeof cancelarLogin === 'function') cancelarLogin();
+          else { ovLogin.classList.add('hidden'); ovLogin.classList.remove('flex'); }
+        });
+        cardLogin.appendChild(xLogin);
+      }
+    } catch (_) {}
+
+    /* Banner + som/vibracao uma vez por chegada */
+    var VISTO_KEY = 'tl_na_porta_visto_v1';
+    function pedidoDoCliente() {
+      var db = dbLocal();
+      var pedidos = Array.isArray(db.pedidos) ? db.pedidos : [];
+      var ultimoId = '';
+      try {
+        var brutoUltimo = localStorage.getItem('tropical_ultimo_pedido_v1') || '';
+        try { var parsedUltimo = JSON.parse(brutoUltimo); ultimoId = String((parsedUltimo && parsedUltimo.id) || brutoUltimo); }
+        catch (_) { ultimoId = brutoUltimo; }
+      } catch (_) {}
+      var tel = '';
+      try {
+        var cli = JSON.parse(localStorage.getItem('tropical_lanches_cliente_v1') || 'null');
+        tel = String((cli && (cli.telefone || cli.tel)) || '').replace(/\D/g, '');
+      } catch (_) {}
+      var candidatos = pedidos.filter(function (p) {
+        return p && p.motoboyNaPorta && !encerrado(p);
+      });
+      var meu = candidatos.find(function (p) { return ultimoId && String(p.id) === ultimoId; });
+      if (!meu && tel) meu = candidatos.find(function (p) {
+        return String(p.telefone || p.clienteTelefone || p.tel || '').replace(/\D/g, '').slice(-11) === tel.slice(-11);
+      });
+      return meu || null;
+    }
+    function tocarAlertaPorta() {
+      try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (_) {}
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        var ctx = tocarAlertaPorta._ctx || (tocarAlertaPorta._ctx = new AC());
+        if (ctx.state === 'suspended') ctx.resume();
+        [880, 1174, 880, 1174].forEach(function (f, i) {
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.32);
+          g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + i * 0.32 + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.32 + 0.3);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(ctx.currentTime + i * 0.32); o.stop(ctx.currentTime + i * 0.32 + 0.32);
+        });
+      } catch (_) {}
+    }
+    setInterval(function () {
+      destacarCodigo();
+      var p = pedidoDoCliente();
+      var banner = document.getElementById('tlNaPortaBanner');
+      if (!p) { if (banner) banner.remove(); return; }
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'tlNaPortaBanner';
+        banner.setAttribute('role', 'alert');
+        banner.textContent = 'O seu pedido está na sua porta. Ao receber seu pedido, forneça o código do pedido.';
+        document.body.appendChild(banner);
+      }
+      var chave = String(p.id) + ':' + String(p.motoboyNaPortaEm || '1');
+      var visto = '';
+      try { visto = localStorage.getItem(VISTO_KEY) || ''; } catch (_) {}
+      if (visto !== chave) {
+        try { localStorage.setItem(VISTO_KEY, chave); } catch (_) {}
+        tocarAlertaPorta();
+      }
+    }, 800);
+  }
+
+  /* ---------- Motoboy: "Estou na sua porta" + ZERAR ---------- */
+  if (PAPEL === 'motoboy') {
+    var ZERADO_KEY = 'tl_motoboy_zerado_em_v1';
+    function sessaoMoto() {
+      try { return JSON.parse(localStorage.getItem('tropical_motoboy_sessao_v1') || 'null'); }
+      catch (_) { return null; }
+    }
+    /* Marcador de zeragem deste motoboy (usado no filtro de entregues) */
+    window.__tlZeradoEm = function () {
+      try {
+        var s = sessaoMoto(); if (!s || s.id == null) return 0;
+        var mapa = JSON.parse(localStorage.getItem(ZERADO_KEY) || '{}');
+        return Number(mapa[String(s.id)] || 0);
+      } catch (_) { return 0; }
+    };
+    function gravarZerado() {
+      var s = sessaoMoto(); if (!s || s.id == null) return false;
+      try {
+        var mapa = JSON.parse(localStorage.getItem(ZERADO_KEY) || '{}');
+        mapa[String(s.id)] = Date.now();
+        localStorage.setItem(ZERADO_KEY, JSON.stringify(mapa));
+        return true;
+      } catch (_) { return false; }
+    }
+
+    function pedidoPorId(id) {
+      var db = dbLocal();
+      return (Array.isArray(db.pedidos) ? db.pedidos : []).find(function (p) {
+        return String(p.id) === String(id);
+      }) || null;
+    }
+    function ehMinhaAtiva(p) {
+      var s = sessaoMoto();
+      if (!p || !s || s.id == null || encerrado(p)) return false;
+      if (String(p.motoboyId || '') !== String(s.id)) return false;
+      var tipo = String(p.tipo || p.tipoEntrega || p.modalidade || p.modo || '').toLowerCase();
+      if (/mesa|retir|balc/.test(tipo)) return false;
+      return !!(p.aceitoEm || p.coletadoEm || p.saiuEm || /caminho|saiu/i.test(statusDe(p)));
+    }
+    function avisarNaPorta(id, btn) {
+      var db = (typeof TropicalCore !== 'undefined') ? TropicalCore.loadDB() : dbLocal();
+      var p = (db.pedidos || []).find(function (x) { return String(x.id) === String(id); });
+      if (!p || p.motoboyNaPorta) { pintarPorta(); return; } /* idempotente */
+      p.motoboyNaPorta = true;
+      p.motoboyNaPortaEm = new Date().toISOString();
+      var s = sessaoMoto();
+      if (s && s.id != null) p.motoboyNaPortaPorId = String(s.id);
+      p.atualizadoEm = new Date().toISOString();
+      if (btn) { btn.disabled = true; btn.textContent = 'Cliente avisado ✓'; }
+      var ok = true;
+      try { ok = TropicalCore.saveDB(db, { origem: 'motoboy', tipo: 'DB_UPDATED', pedidoId: String(id) }) !== null; }
+      catch (_) { ok = false; }
+      if (!ok) { p.motoboyNaPorta = false; delete p.motoboyNaPortaEm; }
+      pintarPorta();
+    }
+    function pintarPorta() {
+      var lista = document.getElementById('entregasList');
+      if (!lista) return;
+      lista.querySelectorAll('article').forEach(function (card) {
+        var ref = card.querySelector('[data-id]');
+        if (!ref) return;
+        var id = ref.getAttribute('data-id');
+        var p = pedidoPorId(id);
+        var existente = card.querySelector('.tl-btn-porta');
+        if (!ehMinhaAtiva(p)) { if (existente) existente.remove(); return; }
+        var btn = existente || document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tl-btn-porta';
+        btn.setAttribute('data-tl-porta', String(id));
+        if (p.motoboyNaPorta) { btn.disabled = true; btn.textContent = 'Cliente avisado ✓'; }
+        else { btn.disabled = false; btn.textContent = 'Estou na sua porta'; }
+        if (!existente) {
+          btn.addEventListener('click', function () { avisarNaPorta(id, btn); });
+          card.appendChild(btn);
+        }
+      });
+    }
+
+    /* ZERAR: botao no rodape de Entregues e de Faturamento */
+    function notaZerado() {
+      var t = window.__tlZeradoEm();
+      return t ? 'Contagem zerada em ' + new Date(t).toLocaleString('pt-BR') +
+        ' — só entregas depois disso contam aqui.' : '';
+    }
+    function garantirBotoesZerar() {
+      var lista = document.getElementById('entregasList');
+      var fat = document.getElementById('abaFaturamento');
+      [['tlZerarEntregues', lista], ['tlZerarFaturamento', fat]].forEach(function (par) {
+        var host = par[1]; if (!host) return;
+        var wrap = document.getElementById(par[0]);
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.id = par[0]; wrap.className = 'tl-zerar-wrap';
+          wrap.innerHTML = '<button type="button" class="tl-btn-zerar">Zerar entregues e faturamento</button>' +
+            '<div class="tl-zerar-nota"></div>';
+          wrap.querySelector('button').addEventListener('click', abrirZerar);
+          if (host === lista) host.parentNode.insertBefore(wrap, host.nextSibling);
+          else host.appendChild(wrap);
+        } else if (host === fat && wrap.parentNode !== fat) fat.appendChild(wrap);
+        else if (host === fat && fat.lastChild !== wrap) fat.appendChild(wrap);
+        var nota = wrap.querySelector('.tl-zerar-nota');
+        if (nota) nota.textContent = notaZerado();
+        /* Visivel so na aba certa */
+        if (par[0] === 'tlZerarEntregues') {
+          var filtro = document.getElementById('filtroEntregues');
+          wrap.style.display = (filtro && !filtro.classList.contains('hidden')) ? '' : 'none';
+        } else {
+          wrap.style.display = (fat && !fat.classList.contains('hidden')) ? '' : 'none';
+        }
+      });
+    }
+    function fecharZerar() { var f = document.getElementById('tlZerarFundo'); if (f) f.remove(); }
+    function abrirZerar() {
+      fecharZerar();
+      var fundo = document.createElement('div');
+      fundo.id = 'tlZerarFundo';
+      fundo.innerHTML =
+        '<div class="tl-zerar-caixa" role="dialog" aria-modal="true" aria-label="Zerar entregues e faturamento">' +
+        '<button type="button" class="tl-fechar-x" aria-label="Fechar"><span aria-hidden="true">✕</span></button>' +
+        '<h3>Zerar sua contagem?</h3>' +
+        '<p>Isso zera <strong>só a sua contagem</strong> de entregues e faturamento a partir de agora. ' +
+        '<strong>Não apaga pedidos</strong> da loja, da cozinha/ADM nem de outros motoboys. ' +
+        'Entregas novas voltam a contar normalmente.</p>' +
+        '<div class="tl-zerar-acoes">' +
+        '<button type="button" class="tl-zerar-confirmar" id="tlZerarPasso1">Entendi, continuar</button>' +
+        '<button type="button" class="tl-zerar-cancelar">Cancelar</button></div></div>';
+      document.body.appendChild(fundo);
+      fundo.querySelector('.tl-fechar-x').addEventListener('click', fecharZerar);
+      fundo.querySelector('.tl-zerar-cancelar').addEventListener('click', fecharZerar);
+      fundo.addEventListener('click', function (e) { if (e.target === fundo) fecharZerar(); });
+      fundo.querySelector('#tlZerarPasso1').addEventListener('click', function () {
+        var caixa = fundo.querySelector('.tl-zerar-caixa');
+        caixa.innerHTML =
+          '<button type="button" class="tl-fechar-x" aria-label="Fechar"><span aria-hidden="true">✕</span></button>' +
+          '<h3>Confirmar zeragem</h3>' +
+          '<p>Para confirmar, digite <strong>ZERAR</strong> abaixo. Sua lista de entregues e o faturamento ' +
+          'passam a contar só entregas feitas depois de agora.</p>' +
+          '<input id="tlZerarTexto" type="text" autocomplete="off" placeholder="Digite ZERAR" aria-label="Digite ZERAR para confirmar" />' +
+          '<div class="tl-zerar-acoes">' +
+          '<button type="button" class="tl-zerar-confirmar" id="tlZerarFinal" disabled>Zerar agora</button>' +
+          '<button type="button" class="tl-zerar-cancelar">Cancelar</button></div>';
+        caixa.querySelector('.tl-fechar-x').addEventListener('click', fecharZerar);
+        caixa.querySelector('.tl-zerar-cancelar').addEventListener('click', fecharZerar);
+        var input = caixa.querySelector('#tlZerarTexto');
+        var finalBtn = caixa.querySelector('#tlZerarFinal');
+        input.addEventListener('input', function () {
+          finalBtn.disabled = input.value.trim().toUpperCase() !== 'ZERAR';
+        });
+        setTimeout(function () { input.focus(); }, 50);
+        finalBtn.addEventListener('click', function () {
+          if (input.value.trim().toUpperCase() !== 'ZERAR') return;
+          if (gravarZerado()) {
+            fecharZerar();
+            try { if (typeof renderEntregas === 'function') renderEntregas(); } catch (_) {}
+            garantirBotoesZerar();
+          }
+        });
+      });
+    }
+    setInterval(function () { pintarPorta(); garantirBotoesZerar(); }, 700);
+    pintarPorta(); garantirBotoesZerar();
+  }
+  /* ---------- 7) iPhone Safari: abrir Compartilhar direto ---------- */
+  if (PAPEL === 'cliente' || PAPEL === 'motoboy') {
+    var URL_PUBLICA = PAPEL === 'motoboy'
+      ? 'https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/motoboy/'
+      : 'https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/';
+    var NOME_APP = PAPEL === 'motoboy' ? 'Tropical Motoboy' : 'Tropical Lanches';
+    function urlDoApp() {
+      if (location.protocol === 'https:') {
+        var caminho = location.pathname.replace(/instalar\.html$/i, '');
+        return location.origin + caminho;
+      }
+      return URL_PUBLICA;
+    }
+    function ehSafariIPhone() {
+      var ua = navigator.userAgent || '';
+      var ios = /iphone|ipad|ipod/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var embutido = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger|Twitter/i.test(ua);
+      var outro = /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/i.test(ua);
+      return ios && !embutido && !outro && /Safari/i.test(ua);
+    }
+    function jaInstalado() {
+      return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
+        navigator.standalone === true;
+    }
+    function fecharShare() { var f = document.getElementById('tlShareFundo'); if (f) f.remove(); }
+    function guiaShareFallback(caixa) {
+      var extra = caixa.querySelector('#tlShareExtra');
+      if (!extra) return;
+      extra.innerHTML =
+        '<p><strong>Sem problema.</strong> Faça pelo caminho normal:</p>' +
+        '<div class="tl-share-passo"><span class="tl-share-num">1</span><span>Toque em <strong>Compartilhar</strong> ⬆️ (quadrado com seta para cima, embaixo da tela)</span></div>' +
+        '<div class="tl-share-passo"><span class="tl-share-num">2</span><span>Toque em <strong>Adicionar à Tela de Início</strong> ➕</span></div>' +
+        '<div class="tl-share-passo"><span class="tl-share-num">3</span><span>Toque em <strong>Adicionar</strong> ✅ (canto de cima)</span></div>';
+    }
+    function abrirCompartilharIPhone() {
+      fecharShare();
+      var fundo = document.createElement('div');
+      fundo.id = 'tlShareFundo';
+      fundo.innerHTML =
+        '<div class="tl-share-caixa" role="dialog" aria-modal="true" aria-label="Baixar app no iPhone">' +
+        '<button type="button" class="tl-fechar-x" aria-label="Fechar"><span aria-hidden="true">✕</span></button>' +
+        '<h3>Baixar no iPhone</h3>' +
+        '<div class="tl-share-grande">Toque em Adicionar à Tela de Início → depois em Adicionar</div>' +
+        '<p>Vou abrir a tela de <strong>Compartilhar</strong> para você. ' +
+        'O iPhone pede esses dois toques seus — não instala sozinho, e <strong>não precisa de cadastro nem conta</strong>.</p>' +
+        '<div id="tlShareExtra"></div>' +
+        '<button type="button" class="tl-share-btn" id="tlShareDeNovo">Abrir Compartilhar</button>' +
+        '</div>';
+      document.body.appendChild(fundo);
+      fundo.querySelector('.tl-fechar-x').addEventListener('click', fecharShare);
+      fundo.addEventListener('click', function (e) { if (e.target === fundo) fecharShare(); });
+      var caixa = fundo.querySelector('.tl-share-caixa');
+      function tentarShare() {
+        if (!navigator.share) { guiaShareFallback(caixa); return; }
+        var promessa;
+        try {
+          promessa = navigator.share({ title: NOME_APP, url: urlDoApp() });
+        } catch (_) { guiaShareFallback(caixa); return; }
+        if (promessa && promessa.catch) {
+          promessa.catch(function () { guiaShareFallback(caixa); });
+        }
+      }
+      fundo.querySelector('#tlShareDeNovo').addEventListener('click', tentarShare);
+      tentarShare(); /* mesmo toque do botao: gesto do usuario vale */
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('#tlBaixarIPhone, #btnInstalarApp') : null;
+      if (!b || !ehSafariIPhone() || jaInstalado()) return; /* fora do Safari/instalado: fluxo atual */
+      e.preventDefault(); e.stopPropagation();
+      abrirCompartilharIPhone();
+    }, true);
+    window.__tlAbrirCompartilharIPhone = abrirCompartilharIPhone;
+  }
+
+})();
+</script>
+<!-- RODADA-20261224:fim -->
 </body>
 </html>
