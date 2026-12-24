@@ -27,6 +27,8 @@
        display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900}
   .seta{text-align:center;font-size:44px;color:#c2410c;font-weight:900;line-height:1}
   [hidden]{display:none!important}
+  .grande-guia{font-size:24px;font-weight:900;line-height:1.35;background:#fff7ed;border:3px solid #f59e0b;
+       border-radius:16px;padding:16px;text-align:center}
   .link-manual{display:block;width:100%;min-height:52px;border:2px solid #7f1d2d;border-radius:12px;
        padding:12px;font:700 15px system-ui,sans-serif;color:#2b2118;background:#fff;margin-top:8px}
 </style>
@@ -98,6 +100,37 @@
         '<p><strong>Não precisa de cadastro nem conta</strong> no Safari.</p>' +
         '<button type="button" class="btn" id="btnCopiar">📋 Copiar link do app</button>';
       document.getElementById('btnCopiar').addEventListener('click', function () { copiar(this); });
+      return;
+    }
+    if (safari) {
+      /* Item 7 (24/12): abre direto a folha de Compartilhar do iOS com a
+         URL do APP (nao desta pagina): nela aparece Adicionar a Tela de
+         Inicio. O iOS exige os toques do cliente; sem promessa automatica. */
+      guia.innerHTML = '<h2>Baixar no iPhone</h2>' +
+        '<div class="grande-guia">Toque em Adicionar à Tela de Início → depois em Adicionar</div>' +
+        '<p>Vou abrir a tela de <strong>Compartilhar</strong> para você. O iPhone pede esses dois toques seus — ' +
+        'não instala sozinho, e <strong>não precisa de cadastro nem conta</strong>.</p>' +
+        '<div id="shareExtra"></div>' +
+        '<button type="button" class="btn" id="btnShareDeNovo">Abrir Compartilhar</button>';
+      guia.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var fallbackShare = function () {
+        var extra = document.getElementById('shareExtra');
+        if (!extra) return;
+        extra.innerHTML = '<p><strong>Sem problema.</strong> Faça pelo caminho normal:</p>' +
+          '<div class="passo"><span class="num">1</span><span>Abra o app e toque em <strong>Compartilhar</strong> ⬆️ (quadrado com seta para cima)</span></div>' +
+          '<a class="btn" href="' + URL_APP + '">Abrir o app ' + NOME + '</a>' +
+          '<div class="passo"><span class="num">2</span><span>Toque em <strong>Adicionar à Tela de Início</strong> ➕</span></div>' +
+          '<div class="passo"><span class="num">3</span><span>Toque em <strong>Adicionar</strong> ✅ (canto de cima)</span></div>';
+      };
+      var tentarShare = function () {
+        if (!navigator.share) { fallbackShare(); return; }
+        var promessa;
+        try { promessa = navigator.share({ title: NOME, url: URL_APP }); }
+        catch (_) { fallbackShare(); return; }
+        if (promessa && promessa.catch) promessa.catch(function () { fallbackShare(); });
+      };
+      document.getElementById('btnShareDeNovo').addEventListener('click', tentarShare);
+      tentarShare();
       return;
     }
     /* Esta página é só a porta de entrada: primeiro abre o app, depois
