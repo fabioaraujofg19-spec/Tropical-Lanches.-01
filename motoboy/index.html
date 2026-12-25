@@ -6054,7 +6054,11 @@ TropicalCore.onSync((msg) => {
     guiaAndroidManual();
   }
   function guiaAndroidManual() {
-    var apkHref = encodeURIComponent(APK_NOME);
+    /* Fora do site publicado (arquivo avulso, dentro do APK, outro
+       host) nao existe APK ao lado: aponta para o publicado. */
+    var noSitePublicado = location.protocol === 'https:' &&
+      location.hostname === 'fabioaraujofg19-spec.github.io';
+    var apkHref = (noSitePublicado ? '' : URL_APP) + encodeURIComponent(APK_NOME);
     abrirGuia(
       '<h2>Baixar no Android</h2>' +
       '<div class="tl-passo"><span class="num">1</span><span>Toque no menu <strong>⋮</strong> do navegador (canto de cima)</span></div>' +
@@ -6135,6 +6139,9 @@ TropicalCore.onSync((msg) => {
     document.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('#btnInstalarApp') : null;
       if (!b) return;
+      /* Safari: quem abre e o Compartilhar (rodada 24); abrir o guia
+         aqui tambem empilhava os dois (bug 24/12 noite). */
+      if (ehIOS && ehSafariIOS && !instalado()) return;
       e.preventDefault(); e.stopPropagation();
       if (ehIOS) guiaIPhone(); else guiaAndroid();
     }, true);
@@ -6828,7 +6835,7 @@ TropicalCore.onSync((msg) => {
     document.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('#tlBaixarIPhone, #btnInstalarApp') : null;
       if (!b || !ehSafariIPhone() || jaInstalado()) return; /* fora do Safari/instalado: fluxo atual */
-      e.preventDefault(); e.stopPropagation();
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       abrirCompartilharIPhone();
     }, true);
     window.__tlAbrirCompartilharIPhone = abrirCompartilharIPhone;
@@ -7197,5 +7204,459 @@ TropicalCore.onSync((msg) => {
 })();
 </script>
 <!-- CORRECAO-FINAL-20261224:fim -->
+<!-- PORTA-20261224:inicio (baixar app sempre visivel + icone mesa + notificacao na porta; papel: motoboy) -->
+<style>
+  /* Barra Baixar app: grande e sempre visivel (cliente/motoboy), em qualquer
+     largura, antes/depois do login, arquivo avulso, APK e ja instalado. */
+  #tlBaixarBar{display:flex!important;flex-wrap:wrap;gap:8px;visibility:visible!important;opacity:1!important}
+  #tlBaixarBar .tl-baixar-btn{min-height:52px!important;visibility:visible!important}
+  #btnInstalarApp{min-height:44px}
+  /* Icone de mesa (SVG inline) no Pedido quando o contexto e mesa (QR) */
+  .nav-item .tl-icone-mesa{width:18px;height:18px;display:block}
+  /* Botao "Avisar quando chegar" no rastreio (cliente) */
+  #tlAvisoPortaBox{margin:4px 0 2px}
+  #tlBtnAvisarPorta{display:flex;width:100%;min-height:52px;align-items:center;justify-content:center;gap:8px;
+    border-radius:14px;border:2px solid #7f1d2d;background:#fff;color:#7f1d2d;
+    font:800 16px/1.25 system-ui,sans-serif;padding:12px;cursor:pointer;text-align:center}
+  #tlBtnAvisarPorta.ativado{background:#15803d;border-color:#15803d;color:#fff;cursor:default}
+  #tlBtnAvisarPorta.bloqueado{background:#fff8f1;border-color:rgba(127,29,45,.35);color:#6b5847;cursor:default}
+  #tlBtnAvisarPorta:focus-visible{outline:3px solid #c2410c;outline-offset:2px}
+  #tlConviteAviso{background:#fff1e6;border:2px solid rgba(194,65,12,.45);color:#2b2118;border-radius:14px;
+    padding:12px 14px;font:700 15px/1.45 system-ui,sans-serif;margin-bottom:8px}
+  @keyframes tlAvisoPulso{0%,100%{box-shadow:0 0 0 0 rgba(194,65,12,0)}50%{box-shadow:0 0 0 7px rgba(194,65,12,.45)}}
+  #tlBtnAvisarPorta.tl-convidando{animation:tlAvisoPulso 1s ease-in-out infinite}
+  @media (prefers-reduced-motion: reduce){#tlBtnAvisarPorta.tl-convidando{animation:none;outline:4px solid #c2410c;outline-offset:2px}}
+</style>
+<script>
+/* Correcoes 24/12/2026 (noite) — papel: motoboy. Sempre online, sem login
+   ADM; pagamento so no Delivery; codigo so o motoboy entrega; mapa CARTO;
+   oficial clean intacto. 1) Baixar app sempre visivel/funcionando (motoboy
+   e cliente); 2) icone Pedido = mesa no contexto mesa, moto no delivery;
+   3) notificacao do sistema "na sua porta" com a pagina oculta (popup na
+   tela continua quando visivel); 4) atualizacao de versao antiga sem apagar
+   dados. Limite honesto: app fechado de vez exige push de servidor
+   (Web Push/FCM) — ver MANUAL; aqui o aviso vale com a pagina aberta,
+   minimizada ou em segundo plano. */
+(function () {
+  'use strict';
+  var PAPEL = 'motoboy';
+  var APP_NOME = 'Tropical Motoboy';
+  var URL_APP = 'https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/motoboy/';
+  var APK_NOME = 'Tropical Lanches - Motoboy.apk';
+  var VERSAO_PAINEL = '20261224-porta';
+  var MSG_PORTA = 'O seu pedido está na sua porta. Ao receber seu pedido, forneça o código do pedido.';
+  var ua = navigator.userAgent || '';
+  var ehIOS = /iphone|ipad|ipod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function instalado() {
+    return !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
+      navigator.standalone === true);
+  }
+  function visivelDeVerdade(el) {
+    if (!el || !el.isConnected) return false;
+    var r = el.getBoundingClientRect();
+    var cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
+  }
+  function ancestralEscondido(el) {
+    var n = el;
+    while (n && n !== document.body) {
+      if (n.hidden || (n.classList && n.classList.contains('hidden'))) return n;
+      n = n.parentElement;
+    }
+    return null;
+  }
+
+  /* ================= 1) Baixar app SEMPRE visivel ================= */
+  function criarBarra() {
+    var barra = document.createElement('div');
+    barra.className = 'tl-baixar-bar'; barra.id = 'tlBaixarBar';
+    barra.innerHTML =
+      '<button type="button" class="tl-baixar-btn" id="tlBaixarAndroid">⬇ Baixar app Android</button>' +
+      '<button type="button" class="tl-baixar-btn iphone" id="tlBaixarIPhone">⬇ Baixar app iPhone</button>' +
+      '<span class="tl-baixar-nota" id="tlBaixarNota">Instale na tela inicial: abre igual a um app, sem cadastro.</span>';
+    barra.querySelector('#tlBaixarAndroid').addEventListener('click', function () {
+      if (window.TLBaixar && window.TLBaixar.android) window.TLBaixar.android();
+    });
+    barra.querySelector('#tlBaixarIPhone').addEventListener('click', function () {
+      if (window.TLBaixar && window.TLBaixar.iphone) window.TLBaixar.iphone();
+    });
+    return barra;
+  }
+  function garantirBarra() {
+    if (PAPEL !== 'cliente' && PAPEL !== 'motoboy') return null;
+    var barra = document.getElementById('tlBaixarBar');
+    if (!barra) { barra = criarBarra(); document.body.appendChild(barra); }
+    barra.hidden = false;
+    barra.classList.remove('hidden');
+    barra.style.setProperty('display', 'flex', 'important');
+    barra.style.setProperty('visibility', 'visible', 'important');
+    barra.style.setProperty('opacity', '1', 'important');
+    ['tlBaixarAndroid', 'tlBaixarIPhone'].forEach(function (id) {
+      var b = barra.querySelector('#' + id);
+      if (b) { b.hidden = false; b.classList.remove('hidden'); b.style.setProperty('display', 'inline-flex', 'important'); }
+    });
+    var nota = barra.querySelector('#tlBaixarNota') || document.getElementById('tlBaixarNota');
+    if (nota) {
+      nota.textContent = instalado()
+        ? '✓ App já instalado neste aparelho.'
+        : 'Instale na tela inicial: abre igual a um app, sem cadastro.';
+    }
+    /* Botao pequeno do cabecalho tambem sempre alcancavel (arquivo/APK/
+       instalado incluidos): tocar nele abre o mesmo guia, e ja instalado
+       ele avisa em vez de sumir. */
+    var btnHeader = document.getElementById('btnInstalarApp');
+    if (btnHeader) { btnHeader.hidden = false; btnHeader.classList.remove('hidden'); }
+
+    if (PAPEL === 'motoboy') {
+      var login = document.getElementById('loginMoto');
+      var app = document.getElementById('motoApp');
+      var logado = !!(app && !app.classList.contains('hidden'));
+      if (!logado && login && !login.classList.contains('hidden')) {
+        var cartao = login.querySelector(':scope > div');
+        var form = document.getElementById('motoLoginForm');
+        if (cartao && form && (barra.parentNode !== cartao || barra.nextSibling !== form)) {
+          cartao.insertBefore(barra, form);
+        }
+      } else if (logado) {
+        var cab = app.querySelector('header');
+        if (cab && cab.parentNode && barra.parentNode !== cab.parentNode) {
+          cab.parentNode.insertBefore(barra, cab.nextSibling);
+        } else if (ancestralEscondido(barra)) {
+          app.insertBefore(barra, app.firstChild);
+        }
+      } else if (ancestralEscondido(barra)) {
+        /* Estado estranho (dado antigo): barra nunca fica presa em tela oculta */
+        document.body.insertBefore(barra, document.body.firstChild);
+      }
+    } else if (PAPEL === 'cliente') {
+      var overlay = document.getElementById('loginOverlay');
+      var overlayAberto = !!(overlay && !overlay.classList.contains('hidden'));
+      if (!overlayAberto && ancestralEscondido(barra)) {
+        var cabecalho = document.querySelector('header');
+        if (cabecalho && cabecalho.parentNode) {
+          cabecalho.parentNode.insertBefore(barra, cabecalho.nextSibling);
+        } else document.body.insertBefore(barra, document.body.firstChild);
+      }
+    }
+    return barra;
+  }
+  if (PAPEL === 'cliente' || PAPEL === 'motoboy') {
+    garantirBarra();
+    setInterval(garantirBarra, 700);
+    if (window.MutationObserver) {
+      var obsBarra = new MutationObserver(function () { garantirBarra(); });
+      ['loginMoto', 'motoApp', 'loginOverlay'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) obsBarra.observe(el, { attributes: true, attributeFilter: ['class', 'hidden'] });
+      });
+    }
+  }
+
+  /* ================= 2) Icone Pedido: mesa x delivery (cliente) ================= */
+  function mesaDoContexto() {
+    try {
+      if (typeof mesaAtual !== 'undefined' && mesaAtual) return Number(mesaAtual);
+    } catch (_) {}
+    var bruto = new URLSearchParams(location.search).get('mesa');
+    if (bruto !== null && /^\d{1,2}$/.test(bruto)) {
+      var n = Number(bruto);
+      if (n >= 1 && n <= 20) return n;
+    }
+    return null;
+  }
+  var SVG_MESA = '<svg class="tl-icone-mesa" viewBox="0 0 24 24" width="18" height="18" ' +
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+    'stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+    '<ellipse cx="12" cy="5" rx="3.4" ry="1.5"/>' +
+    '<path d="M2.5 9h19"/><path d="M5 9v11M19 9v11"/><path d="M5 14.5h14"/></svg>';
+  function garantirIconePedido() {
+    if (PAPEL !== 'cliente') return;
+    var mesa = mesaDoContexto();
+    var btn = document.querySelector('[data-nav="rastreio"]');
+    if (btn) {
+      if (mesa) {
+        if (!btn.querySelector('.tl-icone-mesa')) {
+          var icone = btn.querySelector('i.fa-motorcycle, i');
+          if (icone) icone.outerHTML = SVG_MESA;
+          else btn.insertAdjacentHTML('afterbegin', SVG_MESA);
+        }
+        btn.setAttribute('aria-label', 'Pedido da mesa ' + mesa);
+        btn.setAttribute('title', 'Pedido da mesa ' + mesa);
+      } else {
+        btn.setAttribute('aria-label', 'Pedido delivery');
+        btn.setAttribute('title', 'Pedido delivery');
+      }
+    }
+    /* Nav de desktop e texto: so o rotulo acessivel acompanha o contexto */
+    document.querySelectorAll('.tl-nav-desktop a[href="#rastreio"]').forEach(function (a) {
+      a.setAttribute('aria-label', mesa ? 'Pedido da mesa ' + mesa : 'Pedido delivery');
+    });
+  }
+  if (PAPEL === 'cliente') {
+    garantirIconePedido();
+    setInterval(garantirIconePedido, 1000);
+  }
+
+  /* ================= 3) Notificacao na porta (cliente) ================= */
+  var regSW = null;
+  var seguro = location.protocol === 'https:' || location.hostname === 'localhost' ||
+    location.hostname === '127.0.0.1';
+  if (seguro && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(function (reg) { regSW = reg; }).catch(function () {});
+  }
+  function permissaoNotificacao() {
+    if (!('Notification' in window)) return 'unsupported';
+    return Notification.permission || 'default';
+  }
+  /* Anti-duplicacao robusta: mapa de chaves ja avisadas, com poda
+     (30 dias / 60 chaves). Migra a chave unica antiga tl_na_porta_visto_v1. */
+  var VISTOS_KEY = 'tl_na_porta_vistos_v2';
+  function lerVistos() {
+    var mapa = {};
+    try { mapa = JSON.parse(localStorage.getItem(VISTOS_KEY) || '{}') || {}; } catch (_) { mapa = {}; }
+    if (!mapa || typeof mapa !== 'object' || Array.isArray(mapa)) mapa = {};
+    try {
+      var antigo = localStorage.getItem('tl_na_porta_visto_v1') || '';
+      if (antigo && !mapa[antigo]) mapa[antigo] = Date.now();
+    } catch (_) {}
+    var limite = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    Object.keys(mapa).forEach(function (k) {
+      if (!(Number(mapa[k]) > limite)) delete mapa[k];
+    });
+    var chaves = Object.keys(mapa).sort(function (a, b) { return mapa[b] - mapa[a]; });
+    chaves.slice(60).forEach(function (k) { delete mapa[k]; });
+    return mapa;
+  }
+  function marcarVisto(chave) {
+    var mapa = lerVistos();
+    mapa[chave] = Date.now();
+    try { localStorage.setItem(VISTOS_KEY, JSON.stringify(mapa)); } catch (_) {}
+    try { localStorage.setItem('tl_na_porta_visto_v1', chave); } catch (_) {}
+    return mapa;
+  }
+  function mostrarNotificacaoSistema(p) {
+    var mostrar = function (reg) {
+      var base = (reg && reg.scope) || (location.origin + location.pathname.replace(/[^/]*$/, ''));
+      return reg.showNotification('Tropical Lanches', {
+        body: MSG_PORTA,
+        icon: base + 'icons/icon-192.png',
+        badge: base + 'icons/icon-192.png',
+        tag: 'tl-na-porta-' + String(p && p.id),
+        renotify: false,
+        requireInteraction: true,
+        vibrate: [250, 120, 250, 120, 400],
+        data: { url: base + '#rastreio', pedidoId: String(p && p.id) }
+      });
+    };
+    if (regSW && regSW.showNotification) return mostrar(regSW);
+    if ('serviceWorker' in navigator) {
+      return navigator.serviceWorker.ready.then(function (reg) {
+        regSW = reg;
+        if (!reg || !reg.showNotification) throw new Error('sem showNotification');
+        return mostrar(reg);
+      });
+    }
+    return Promise.reject(new Error('sem service worker'));
+  }
+  /* Chamado pelo bloco FOTOS quando o motoboy chega na porta (chave nova).
+     Pagina visivel: popup atual (fallback). Pagina oculta + permissao:
+     notificacao do sistema via SW, sem duplicar popup/som. */
+  window.__tlPortaAvisar = function (p, chave, fallbackPopup) {
+    if (PAPEL !== 'cliente') { if (fallbackPopup) fallbackPopup(); return 'popup'; }
+    var mapa = lerVistos();
+    if (mapa[chave]) return 'ja-visto'; /* recarregar nao repete */
+    marcarVisto(chave);
+    var oculta = document.visibilityState === 'hidden' || document.hidden === true;
+    if (oculta && permissaoNotificacao() === 'granted') {
+      mostrarNotificacaoSistema(p).catch(function () {
+        /* Sistema recusou: popup fica esperando na tela, sem perder o aviso */
+        if (fallbackPopup) fallbackPopup();
+      });
+      return 'sistema';
+    }
+    if (fallbackPopup) fallbackPopup();
+    return 'popup';
+  };
+
+  function rolarAteCodigoPorta() {
+    var cod = document.getElementById('codigoEntregaTxt');
+    var caixa = cod && cod.closest ? cod.closest('.tl-codigo-box') : null;
+    var alvo = caixa || cod || document.getElementById('rastreio');
+    if (caixa) caixa.classList.add('tl-codigo-na-porta');
+    if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  if (PAPEL === 'cliente') {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', function (e) {
+        if (e.data && e.data.tipo === 'TL_ABRIR_RASTREIO') rolarAteCodigoPorta();
+      });
+    }
+    if (location.hash === '#rastreio') {
+      setTimeout(function () {
+        if (document.getElementById('codigoEntregaTxt')) rolarAteCodigoPorta();
+      }, 700);
+    }
+
+    /* Botao claro no rastreio: a permissao e pedida no toque do cliente
+       (momento certo), nunca sozinha ao abrir a pagina. Negada nao quebra
+       nada nem repete o pedido; o popup na tela continua. */
+    var secao = document.getElementById('rastreio');
+    var btnAvisar = null, convite = null;
+    function pintarBotaoAvisar() {
+      if (!btnAvisar) return;
+      var perm = permissaoNotificacao();
+      btnAvisar.classList.remove('ativado', 'bloqueado', 'tl-convidando');
+      if (perm === 'granted') {
+        btnAvisar.textContent = '✓ Aviso ativado — avisamos quando o motoboy chegar';
+        btnAvisar.classList.add('ativado');
+        btnAvisar.setAttribute('aria-disabled', 'true');
+        if (convite) convite.hidden = true;
+      } else if (perm === 'denied') {
+        btnAvisar.textContent = '🔕 Aviso bloqueado no navegador — o aviso na tela continua aqui';
+        btnAvisar.classList.add('bloqueado');
+        btnAvisar.setAttribute('aria-disabled', 'true');
+        if (convite) convite.hidden = true;
+      } else if (perm === 'unsupported') {
+        btnAvisar.textContent = '🔔 Aviso na tela ativado — este navegador não tem notificação';
+        btnAvisar.classList.add('bloqueado');
+        btnAvisar.setAttribute('aria-disabled', 'true');
+        if (convite) convite.hidden = true;
+      } else {
+        btnAvisar.textContent = '🔔 Avisar quando chegar';
+        btnAvisar.removeAttribute('aria-disabled');
+      }
+    }
+    if (secao && !document.getElementById('tlBtnAvisarPorta')) {
+      var caixaAviso = document.createElement('div');
+      caixaAviso.id = 'tlAvisoPortaBox';
+      convite = document.createElement('div');
+      convite.id = 'tlConviteAviso'; convite.hidden = true;
+      convite.textContent = 'Quer ser avisado quando o motoboy chegar na sua porta, ' +
+        'mesmo com o celular guardado? Toque no botão abaixo e permita a notificação.';
+      btnAvisar = document.createElement('button');
+      btnAvisar.type = 'button'; btnAvisar.id = 'tlBtnAvisarPorta';
+      caixaAviso.appendChild(convite);
+      caixaAviso.appendChild(btnAvisar);
+      var cabecalhoRastreio = secao.firstElementChild;
+      if (cabecalhoRastreio && cabecalhoRastreio.nextSibling) {
+        secao.insertBefore(caixaAviso, cabecalhoRastreio.nextSibling);
+      } else secao.appendChild(caixaAviso);
+      btnAvisar.addEventListener('click', function () {
+        if (permissaoNotificacao() !== 'default') { pintarBotaoAvisar(); return; }
+        var feito = function () { pintarBotaoAvisar(); };
+        try {
+          var r = Notification.requestPermission();
+          if (r && r.then) r.then(feito).catch(feito); else feito();
+        } catch (_) { feito(); }
+      });
+      pintarBotaoAvisar();
+      setInterval(pintarBotaoAvisar, 3000);
+    }
+
+    /* Convite no momento certo: pedido delivery ativo/confirmado e
+       permissao ainda nao decidida. Uma vez por pedido, sem insistir. */
+    function ultimoPedidoDelivery() {
+      try {
+        var db = JSON.parse(localStorage.getItem('tropical_lanches_db_v1') || '{}');
+        var pedidos = Array.isArray(db.pedidos) ? db.pedidos : [];
+        var ultimoId = '';
+        var bruto = localStorage.getItem('tropical_ultimo_pedido_v1') || '';
+        try { var parsed = JSON.parse(bruto); ultimoId = String((parsed && parsed.id) || bruto); }
+        catch (_) { ultimoId = bruto; }
+        var p = pedidos.find(function (x) { return ultimoId && String(x.id) === ultimoId; });
+        if (!p) return null;
+        var tipo = String(p.tipo || p.modalidade || '');
+        if (!/delivery|entrega/i.test(tipo) || /mesa|retirada|balc/i.test(tipo)) return null;
+        if (/conclu|entregue|cancel/i.test(String(p.status || ''))) return null;
+        return p;
+      } catch (_) { return null; }
+    }
+    function convidarSeDelivery() {
+      if (!btnAvisar || !convite) return;
+      if (permissaoNotificacao() !== 'default') return;
+      var p = ultimoPedidoDelivery();
+      if (!p) return;
+      var convites = {};
+      try { convites = JSON.parse(localStorage.getItem('tl_aviso_convite_v1') || '{}') || {}; } catch (_) {}
+      if (convites[String(p.id)]) return;
+      convites[String(p.id)] = Date.now();
+      try { localStorage.setItem('tl_aviso_convite_v1', JSON.stringify(convites)); } catch (_) {}
+      convite.hidden = false;
+      btnAvisar.classList.add('tl-convidando');
+    }
+    setInterval(convidarSeDelivery, 1500);
+    var txtFinalizar = document.getElementById('btnSubmitTxt');
+    if (txtFinalizar && window.MutationObserver) {
+      var jaConvidouConfirmacao = false;
+      new MutationObserver(function () {
+        var confirmado = /confirmado/i.test(txtFinalizar.textContent || '');
+        if (confirmado && !jaConvidouConfirmacao) {
+          jaConvidouConfirmacao = true;
+          setTimeout(convidarSeDelivery, 600);
+        } else if (!confirmado) jaConvidouConfirmacao = false;
+      }).observe(txtFinalizar, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
+  /* ================= 4) Versao antiga nao fica presa =================
+     Procura atualizacao ao abrir, ao voltar para a aba, ao reconectar e de
+     minuto em minuto. Havendo versao nova esperando, o banner aparece (e
+     volta se tocar em Depois); Atualizar agora troca sem apagar dados,
+     pedidos nem fila (tudo fica no aparelho/nuvem, nao no cache). */
+  if (seguro && 'serviceWorker' in navigator) {
+    var atualizando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!atualizando) return;
+      atualizando = false;
+      location.reload();
+    });
+    navigator.serviceWorker.ready.then(function (reg) {
+      regSW = reg;
+      var banner = document.getElementById('pwaNovaVersao');
+      function mostrarBanner() {
+        if (!banner || !reg.waiting || !navigator.serviceWorker.controller) return;
+        banner.hidden = false;
+        var agora = document.getElementById('pwaAtualizarAgora');
+        var depois = document.getElementById('pwaAtualizarDepois');
+        if (agora) agora.onclick = function () {
+          atualizando = true;
+          try { reg.waiting.postMessage({ tipo: 'PULAR_ESPERA' }); } catch (_) {}
+          setTimeout(function () { if (atualizando) { atualizando = false; location.reload(); } }, 3000);
+        };
+        if (depois) depois.onclick = function () {
+          banner.hidden = true;
+          setTimeout(mostrarBanner, 5 * 60 * 1000); /* nao fica preso na antiga */
+        };
+      }
+      function procurar() {
+        if (document.visibilityState !== 'visible') return;
+        reg.update().then(mostrarBanner).catch(function () {});
+      }
+      mostrarBanner();
+      procurar();
+      setInterval(procurar, 60000);
+      document.addEventListener('visibilitychange', procurar);
+      window.addEventListener('focus', procurar);
+      window.addEventListener('online', procurar);
+      reg.addEventListener('updatefound', function () {
+        var novo = reg.installing;
+        if (!novo) return;
+        novo.addEventListener('statechange', function () {
+          if (novo.state === 'installed') mostrarBanner();
+        });
+      });
+    }).catch(function () {});
+  }
+
+  window.TLPorta = {
+    versao: VERSAO_PAINEL, papel: PAPEL, garantirBarra: garantirBarra,
+    garantirIconePedido: garantirIconePedido, mesaDoContexto: mesaDoContexto,
+    permissaoNotificacao: permissaoNotificacao, lerVistos: lerVistos,
+    visivelDeVerdade: visivelDeVerdade
+  };
+})();
+</script>
+<!-- PORTA-20261224:fim -->
 </body>
 </html>
