@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#7f1d2d",
-  "background_color": "#fff8f1",
+  "theme_color": "#9a4a3c",
+  "background_color": "#faf6f0",
   "categories": [
     "food",
     "shopping"
