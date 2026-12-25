@@ -8276,5 +8276,555 @@ else iniciar();
 })();
 </script>
 <!-- PORTA-20261224:fim -->
+<!-- MAPA-20261225:inicio -->
+<style>
+  /* Mapa MapLibre/OpenFreeMap (25/12/2026): largura total da secao,
+     marcadores proprios, zoom >=44px, atribuicao legivel. */
+  #rastreioMapaBox{width:100%;max-width:100%}
+  #rastreioMapa{width:100%;max-width:100%}
+  #rastreioMapa .maplibregl-canvas{display:block;outline:none}
+  #rastreioMapa.tl-mapa-carregando{background:#fff8f1}
+  #rastreioMapa.tl-mapa-carregando::after{content:"Carregando mapa…";position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;color:#7f1d2d;font-weight:700;
+    font-size:14px;background:#fff8f1;z-index:5;pointer-events:none}
+  .tl-pin{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;
+    padding:0;cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
+  .tl-pin .pin-circ{width:44px;height:44px;border-radius:9999px;border:3px solid #fff;display:flex;
+    align-items:center;justify-content:center;color:#fff;font-size:17px;overflow:hidden;
+    background:#7f1d2d;box-shadow:0 4px 14px rgba(63,42,30,.35)}
+  .tl-pin .pin-circ img{width:100%;height:100%;object-fit:cover;display:block}
+  .tl-pin .pin-rot{font-size:10.5px;font-weight:700;background:rgba(255,255,255,.95);color:#3f2a1e;
+    padding:1px 8px;border-radius:9999px;white-space:nowrap;max-width:140px;overflow:hidden;
+    text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  .tl-pin-loja .pin-circ{background:#fff;border-color:#ea580c;width:52px;height:52px}
+  .tl-pin-destino .pin-circ{background:#059669}
+  .tl-pin-moto .pin-circ{background:#7f1d2d;border-color:#ea580c}
+  @keyframes tl-pin-bounce{0%{transform:translateY(-64px) scale(.7);opacity:0}
+    55%{transform:translateY(0) scale(1.08);opacity:1}
+    72%{transform:translateY(-14px) scale(1)}86%{transform:translateY(0) scale(1.03)}
+    100%{transform:translateY(0) scale(1);opacity:1}}
+  .tl-pin-bounce .pin-circ{animation:tl-pin-bounce .9s cubic-bezier(.28,.84,.42,1) both}
+  @media (prefers-reduced-motion: reduce){.tl-pin-bounce .pin-circ{animation:none}}
+  .maplibregl-ctrl-group button{width:44px!important;height:44px!important}
+  .maplibregl-ctrl-attrib{background:rgba(255,248,241,.94)!important;color:#4a2c1a!important;
+    font-size:11px!important;line-height:1.35;padding:2px 8px!important;border-radius:8px 0 0 0;
+    max-width:78%}
+  .maplibregl-ctrl-attrib a{color:#7f1d2d!important}
+  .tl-loja-cartao{font-family:'Inter',system-ui,-apple-system,sans-serif;color:#3f2a1e;max-width:208px}
+  .tl-loja-cartao strong{display:block;color:#7f1d2d;font-size:15px;margin-bottom:2px}
+  .tl-loja-cartao .tl-loja-end{display:block;font-size:12.5px;line-height:1.45}
+  .tl-loja-cartao .tl-loja-hor{display:block;font-size:12.5px;font-weight:700;margin-top:4px}
+  .maplibregl-popup-content{border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(63,42,30,.28)}
+  .maplibregl-popup-close-button{width:36px!important;height:36px!important;min-width:36px;
+    font-size:18px;font-weight:700;line-height:1;color:#7f1d2d!important;background:rgba(255,248,241,.95)!important;
+    border:1px solid rgba(127,29,45,.25)!important;border-radius:9999px;top:4px;right:4px;
+    box-shadow:0 2px 8px rgba(0,0,0,.18);padding:0!important}
+</style>
+<script>
+/* ===== MAPA-20261225: MapLibre GL + OpenFreeMap (sem chave) no rastreio
+   do cliente, com o Leaflet/CARTO atual preservado como fallback.
+   Carrega SOB DEMANDA so ao abrir o rastreio (nunca bloqueia cardapio).
+   Qualquer falha (CDN, estilo, WebGL, offline, tiles) cai para o Leaflet;
+   se nem Leaflet, o #mapaFallback textual continua valendo. ===== */
+(function () {
+  'use strict';
+  var CDN_JS = ['https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+                'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js'];
+  var CDN_CSS = ['https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+                 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'];
+  var ESTILO_URL = 'https://tiles.openfreemap.org/styles/liberty';
+  var TIMEOUT_MS = 7000;
+  var HORARIO_PADRAO = 'Ter a Dom • 11h às 23h'; /* padrao embutido = nao confirmado */
+
+  var desenharLeaflet = desenharMapaRastreio; /* codigo Leaflet intacto */
+  var motor = 'aguardando'; /* aguardando|carregando|maplibre|leaflet */
+  var mapaML = null, prontoML = false, ultimo = null, pedidoAtualML = '';
+  var marcadores = {}, popupLoja = null, cartaoLoja = null, boundsML = null;
+  var errosPosLoad = [], tentouEstiloDireto = false, observador = null, geracao = 0;
+  var reduzMovimento = false;
+  try { reduzMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
+
+  /* ---------- Estilo liberty recolorido p/ paleta Tropical (puro) ---------- */
+  function recolorirEstilo(estilo) {
+    var s = JSON.parse(JSON.stringify(estilo || {}));
+    if (!Array.isArray(s.layers)) return s;
+    s.layers.forEach(function (l) {
+      if (!l || typeof l !== 'object') return;
+      var id = String(l.id || ''), tipo = String(l.type || '');
+      l.paint = (l.paint && typeof l.paint === 'object') ? l.paint : {};
+      var p = l.paint;
+      if (tipo === 'background') { p['background-color'] = '#fff8f1'; return; }
+      if (tipo === 'raster') { p['raster-opacity'] = 0.22; return; }
+      if (/water/.test(id) && tipo === 'fill') { p['fill-color'] = '#a8cdea'; return; }
+      if (/waterway/.test(id) && tipo === 'line') { p['line-color'] = '#8fb8dd'; return; }
+      if (/park|landcover_wood|landcover_grass|landuse_pitch|landuse_track|landuse_cemetery/.test(id)) {
+        if (tipo === 'fill') { p['fill-color'] = '#cfe6bd'; p['fill-opacity'] = 0.85; }
+        if (tipo === 'line') p['line-color'] = '#a9cf8e';
+        return;
+      }
+      if (/landuse_residential/.test(id)) { p['fill-color'] = '#f6ead9'; return; }
+      if (/landuse_hospital/.test(id)) { p['fill-color'] = '#f7d9d4'; return; }
+      if (/landuse_school/.test(id)) { p['fill-color'] = '#f3e6c8'; return; }
+      if (/landcover_sand/.test(id)) { p['fill-color'] = '#f7e8c3'; return; }
+      if (/building/.test(id)) {
+        if (tipo === 'fill') { p['fill-color'] = '#ecdcc8'; p['fill-outline-color'] = '#d9c3a5'; }
+        if (tipo === 'fill-extrusion') p['fill-extrusion-color'] = '#ecdcc8';
+        return;
+      }
+      if (/boundary/.test(id) && tipo === 'line') { p['line-color'] = '#b08968'; return; }
+      if (/(road|bridge|tunnel)_/.test(id) && tipo === 'line') {
+        if (/rail/.test(id)) p['line-color'] = '#c9b8a6';
+        else if (/casing/.test(id))
+          p['line-color'] = /(motorway|trunk|primary|secondary|tertiary|link)/.test(id) ? '#e8a56b' : '#e3d5c3';
+        else if (/motorway/.test(id) && !/link/.test(id)) p['line-color'] = '#f6b26b';
+        else if (/(trunk|primary)/.test(id)) p['line-color'] = '#ffd9a8';
+        else if (/(secondary|tertiary|link)/.test(id)) p['line-color'] = '#ffe3c2';
+        else p['line-color'] = '#ffffff';
+        return;
+      }
+      if (tipo === 'symbol') {
+        p['text-color'] = /water/.test(id) ? '#3d6e9e' : '#4a2c1a';
+        p['text-halo-color'] = '#fff8f1';
+        if (!(typeof p['text-halo-width'] === 'number' && p['text-halo-width'] >= 1.2))
+          p['text-halo-width'] = 1.2;
+        /* Glyphs do OpenFreeMap so tem Noto Sans: trocar p/ Inter sumiria
+           com as etiquetas. Tipografia da marca vai nos marcadores/cartao. */
+      }
+    });
+    return s;
+  }
+
+  /* ---------- Horario da loja: ADM ou "a confirmar" (nunca inventa) ---------- */
+  function horarioLojaTexto(empresa) {
+    var e = empresa || {};
+    try {
+      if (typeof configHorariosValida === 'function' && configHorariosValida(e)) {
+        var dias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+        var partes = [], ini = 0;
+        var rotulo = function (d) { return d.fechado ? 'fechado' : (d.abre + ' às ' + d.fecha); };
+        for (var i = 1; i <= 7; i++) {
+          if (i === 7 || rotulo(e.horariosSemana[i]) !== rotulo(e.horariosSemana[ini])) {
+            partes.push((ini === i - 1 ? dias[ini] : dias[ini] + ' a ' + dias[i - 1]) +
+              ': ' + rotulo(e.horariosSemana[ini]));
+            ini = i;
+          }
+        }
+        return partes.join(' • ');
+      }
+    } catch (_) {}
+    var texto = String(e.horarioTexto || e.horarioConfirmado || '').trim();
+    if (!texto) {
+      var h = String(e.horario || '').trim();
+      if (h && h !== HORARIO_PADRAO) texto = h; /* texto editado no ADM */
+    }
+    return texto || 'Horário a confirmar';
+  }
+  function horarioAtual() {
+    try { return horarioLojaTexto((TropicalCore.loadDB() || {}).empresa || {}); }
+    catch (_) { return 'Horário a confirmar'; }
+  }
+
+  function coordOk(c) {
+    return c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)) &&
+      Math.abs(Number(c.lat)) <= 90 && Math.abs(Number(c.lng)) <= 180;
+  }
+  function lngLat(c) { return [Number(c.lng), Number(c.lat)]; }
+  function fonteTexto(o) {
+    return o.fonteTxt || (o.estimativa
+      ? 'Posição estimada • rota ' + (o.fonteRota || 'aproximada')
+      : 'Motoboy ao vivo (GPS) • rota ' + (o.fonteRota || 'pelas ruas'));
+  }
+
+  /* ---------- Carga sob demanda (CDN + estilo) com timeout ---------- */
+  function comTimeout(promessa, ms) {
+    return Promise.race([promessa, new Promise(function (_, rej) {
+      setTimeout(function () { rej(new Error('timeout')); }, ms);
+    })]);
+  }
+  function carregarScript(url) {
+    return new Promise(function (res, rej) {
+      var sc = document.createElement('script');
+      sc.src = url; sc.async = true;
+      sc.onload = function () { res(); };
+      sc.onerror = function () { rej(new Error('cdn')); };
+      document.head.appendChild(sc);
+    });
+  }
+  function carregarCss(url) {
+    return new Promise(function (res) {
+      var lk = document.createElement('link');
+      lk.rel = 'stylesheet'; lk.href = url;
+      lk.onload = function () { res(true); };
+      lk.onerror = function () { res(false); };
+      document.head.appendChild(lk);
+      setTimeout(function () { res(false); }, 3000); /* CSS nao trava o mapa */
+    });
+  }
+  function webglOk() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext &&
+        (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (_) { return false; }
+  }
+  function buscarEstilo() {
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+    return fetch(ESTILO_URL, ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { if (!r.ok) throw new Error('estilo ' + r.status); return r.json(); })
+      .then(function (json) {
+        if (timer) clearTimeout(timer);
+        if (!json || !Array.isArray(json.layers) || !json.sources) throw new Error('estilo invalido');
+        return recolorirEstilo(json);
+      })
+      .catch(function () { if (timer) clearTimeout(timer); return ESTILO_URL; });
+  }
+
+  /* ---------- Fallback Leaflet (transparente) ---------- */
+  function cairParaLeaflet(motivo) {
+    if (motor === 'leaflet') return;
+    motor = 'leaflet'; prontoML = false; geracao++; /* invalida carga pendente */
+    try { if (observador) observador.disconnect(); } catch (_) {}
+    observador = null;
+    try { if (mapaML) mapaML.remove(); } catch (_) {}
+    mapaML = null; marcadores = {}; popupLoja = null; cartaoLoja = null;
+    var cont = $('rastreioMapa');
+    if (cont) { cont.classList.remove('tl-mapa-carregando'); cont.innerHTML = ''; cont.className = ''; }
+    if (ultimo) {
+      try { desenharLeaflet(ultimo.p, ultimo.o); }
+      catch (_) { var fb = $('mapaFallback'); if (fb) fb.classList.remove('hidden'); }
+    }
+    if (window.console && console.info) console.info('[mapa] fallback Leaflet:', motivo || '');
+  }
+
+  /* ---------- Marcadores proprios ---------- */
+  function criarPin(classe, rotulo, conteudoHtml, aria) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'tl-pin ' + classe;
+    el.setAttribute('aria-label', aria || rotulo);
+    var circ = document.createElement('span'); circ.className = 'pin-circ';
+    circ.innerHTML = conteudoHtml; /* so icone/logo proprios, sem dado externo */
+    var rot = document.createElement('span'); rot.className = 'pin-rot';
+    rot.textContent = rotulo;
+    el.appendChild(circ); el.appendChild(rot);
+    return { el: el, circ: circ, rot: rot };
+  }
+  /* Cartao da loja SEMPRE inteiro dentro do mapa: mede o popup e desliza
+     o mapa o minimo necessario (loja em qualquer posicao do enquadramento). */
+  function ajustarCartaoLoja() {
+    try {
+      if (!mapaML || !popupLoja || !popupLoja.isOpen()) return;
+      var el = popupLoja.getElement ? popupLoja.getElement()
+        : document.querySelector('.maplibregl-popup');
+      if (!el) return;
+      var cont = mapaML.getContainer().getBoundingClientRect();
+      var r = el.getBoundingClientRect(), margem = 8, dx = 0, dy = 0;
+      if (r.left < cont.left + margem) dx = (cont.left + margem) - r.left;
+      else if (r.right > cont.right - margem) dx = (cont.right - margem) - r.right;
+      if (r.top < cont.top + margem) dy = (cont.top + margem) - r.top;
+      else if (r.bottom > cont.bottom - margem) dy = (cont.bottom - margem) - r.bottom;
+      if (dx || dy) mapaML.panBy([-dx, -dy], { duration: reduzMovimento ? 0 : 300 });
+    } catch (_) {}
+  }
+  function garantirMarcadores(p) {
+    var loja = TropicalCore.LOJA;
+    if (!marcadores.loja) {
+      var logoSrc = ($('logoTropical') || {}).src || '';
+      var pinLoja = criarPin('tl-pin-loja', 'Loja',
+        logoSrc ? '<img src="' + esc(logoSrc) + '" alt="">' : '<i class="fa-solid fa-store"></i>',
+        'Tropical Lanches — ver endereço e horário');
+      pinLoja.el.classList.add('tl-pin-bounce'); /* cai com rebote ao aparecer */
+      marcadores.loja = new maplibregl.Marker({ element: pinLoja.el, anchor: 'bottom' })
+        .setLngLat(lngLat(loja)).addTo(mapaML);
+      marcadores.lojaPin = pinLoja;
+      cartaoLoja = document.createElement('div');
+      cartaoLoja.className = 'tl-loja-cartao';
+      var nome = document.createElement('strong'); nome.textContent = 'Tropical Lanches';
+      var end = document.createElement('span'); end.className = 'tl-loja-end';
+      end.textContent = TropicalCore.ENDERECO_LOJA;
+      var hor = document.createElement('span'); hor.className = 'tl-loja-hor';
+      hor.textContent = horarioAtual();
+      cartaoLoja.appendChild(nome); cartaoLoja.appendChild(end); cartaoLoja.appendChild(hor);
+      cartaoLoja._hor = hor;
+      popupLoja = new maplibregl.Popup({ offset: 56, closeButton: true, maxWidth: '232px', anchor: 'bottom' })
+        .setDOMContent(cartaoLoja);
+      pinLoja.el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (cartaoLoja._hor) cartaoLoja._hor.textContent = horarioAtual();
+        if (popupLoja.isOpen()) { popupLoja.remove(); return; }
+        var cont = mapaML.getContainer();
+        if (typeof popupLoja.setMaxWidth === 'function')
+          popupLoja.setMaxWidth(Math.max(160, Math.min(232, cont.clientWidth - 16)) + 'px');
+        popupLoja.setLngLat(lngLat(TropicalCore.LOJA)).addTo(mapaML);
+        requestAnimationFrame(ajustarCartaoLoja);
+        setTimeout(ajustarCartaoLoja, 350); /* depois da animacao do popup */
+      });
+    }
+    if (!marcadores.destino) {
+      var pinDest = criarPin('tl-pin-destino', 'Destino', '<i class="fa-solid fa-house"></i>',
+        'Destino da entrega');
+      marcadores.destino = new maplibregl.Marker({ element: pinDest.el, anchor: 'bottom' })
+        .setLngLat(lngLat(loja)).addTo(mapaML);
+      marcadores.destinoPin = pinDest;
+    }
+    if (!marcadores.moto) {
+      var pinMoto = criarPin('tl-pin-moto', (p && p.motoboy) || 'Motoboy',
+        '<i class="fa-solid fa-motorcycle"></i>', 'Motoboy');
+      marcadores.moto = new maplibregl.Marker({ element: pinMoto.el, anchor: 'bottom' })
+        .setLngLat(lngLat(loja)).addTo(mapaML);
+      marcadores.motoPin = pinMoto;
+      marcadores.motoFoto = '';
+    }
+  }
+  function atualizarMotoPin(p) {
+    var nome = (p && p.motoboy) || 'Motoboy';
+    if (marcadores.motoPin) {
+      marcadores.motoPin.rot.textContent = nome;
+      marcadores.motoPin.el.setAttribute('aria-label', nome);
+    }
+    var foto = '';
+    try { foto = fotoMotoboy(p) || ''; } catch (_) {}
+    if (foto !== marcadores.motoFoto && marcadores.motoPin) {
+      marcadores.motoFoto = foto;
+      marcadores.motoPin.circ.innerHTML = foto
+        ? '<img src="' + esc(foto) + '" alt="">' : '<i class="fa-solid fa-motorcycle"></i>';
+    }
+  }
+
+  /* ---------- Rota (GeoJSON feito/restante/reta) ---------- */
+  function linhaGeo(coordsLatLng) {
+    var cs = (coordsLatLng || []).filter(function (c) {
+      return Array.isArray(c) && Number.isFinite(Number(c[0])) && Number.isFinite(Number(c[1]));
+    }).map(function (c) { return [Number(c[1]), Number(c[0])]; });
+    return { type: 'Feature', geometry: { type: 'LineString', coordinates: cs }, properties: {} };
+  }
+  function garantirFontesRota() {
+    [['tl-rota-restante', '#ea580c', 5, 0.6, [0.1, 1.6]],
+     ['tl-rota-feito-casing', '#ffffff', 10, 0.85, null],
+     ['tl-rota-feito', '#7f1d2d', 6, 0.95, null]].forEach(function (cfg) {
+      if (!mapaML.getSource(cfg[0]))
+        mapaML.addSource(cfg[0], { type: 'geojson', data: linhaGeo([]) });
+      if (!mapaML.getLayer(cfg[0])) {
+        var paint = { 'line-color': cfg[1], 'line-width': cfg[2], 'line-opacity': cfg[3] };
+        if (cfg[4]) paint['line-dasharray'] = cfg[4];
+        mapaML.addLayer({ id: cfg[0], type: 'line', source: cfg[0],
+          layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: paint });
+      }
+    });
+  }
+  function desenharRotaML(p, o) {
+    garantirFontesRota();
+    var loja = TropicalCore.LOJA;
+    var feito = [], restante = [];
+    var coords = (o.coordsRota || []).filter(function (c) {
+      return Array.isArray(c) && Number.isFinite(Number(c[0])) && Number.isFinite(Number(c[1]));
+    });
+    if (coords.length > 1) {
+      var partes = dividirRota(coords, o.pct || 0);
+      feito = partes.feito; restante = partes.restante;
+    } else if (coordOk(o.destino)) {
+      restante = [[loja.lat, loja.lng], [o.destino.lat, o.destino.lng]];
+    }
+    mapaML.getSource('tl-rota-feito').setData(linhaGeo(feito));
+    mapaML.getSource('tl-rota-feito-casing').setData(linhaGeo(feito));
+    mapaML.getSource('tl-rota-restante').setData(linhaGeo(restante));
+  }
+
+  function enquadrarML() {
+    if (!mapaML || !boundsML) return;
+    try {
+      mapaML.fitBounds(boundsML, {
+        padding: { top: 68, bottom: 52, left: 42, right: 42 },
+        maxZoom: 16, duration: reduzMovimento ? 0 : 600
+      });
+    } catch (_) {}
+  }
+
+  /* ---------- Desenho MapLibre (mesma assinatura p,o) ---------- */
+  function desenharML(p, o) {
+    var box = $('rastreioMapaBox'); if (!box) return;
+    box.classList.remove('hidden');
+    var fb = $('mapaFallback'); if (fb) fb.classList.add('hidden');
+    try { mapaML.resize(); } catch (_) {}
+    garantirMarcadores(p);
+    var loja = TropicalCore.LOJA;
+    var pontos = [lngLat(loja)];
+    marcadores.loja.setLngLat(lngLat(loja));
+    if (cartaoLoja && cartaoLoja._hor) cartaoLoja._hor.textContent = horarioAtual();
+    if (coordOk(o.destino)) {
+      marcadores.destinoPin.el.style.display = '';
+      marcadores.destino.setLngLat(lngLat(o.destino));
+      pontos.push(lngLat(o.destino));
+    } else if (marcadores.destinoPin) marcadores.destinoPin.el.style.display = 'none';
+    desenharRotaML(p, o);
+    if (o.coordsRota) o.coordsRota.forEach(function (c) {
+      if (Array.isArray(c) && Number.isFinite(Number(c[0])) && Number.isFinite(Number(c[1])))
+        pontos.push([Number(c[1]), Number(c[0])]);
+    });
+    if (coordOk(o.motoPos)) {
+      marcadores.motoPin.el.style.display = '';
+      marcadores.moto.setLngLat(lngLat(o.motoPos)); /* tempo real, sem recriar */
+      atualizarMotoPin(p);
+      pontos.push(lngLat(o.motoPos));
+    } else if (marcadores.motoPin) marcadores.motoPin.el.style.display = 'none';
+    var fonte = $('mapaFonte'); if (fonte) fonte.textContent = fonteTexto(o);
+    var lngs = pontos.map(function (c) { return c[0]; }), lats = pontos.map(function (c) { return c[1]; });
+    boundsML = [[Math.min.apply(null, lngs), Math.min.apply(null, lats)],
+                [Math.max.apply(null, lngs), Math.max.apply(null, lats)]];
+    var novoPedido = pedidoAtualML !== String(p.id || '');
+    pedidoAtualML = String(p.id || '');
+    if (novoPedido) {
+      if (popupLoja && popupLoja.isOpen()) popupLoja.remove();
+      if (marcadores.lojaPin) { /* rebote de novo a cada pedido */
+        marcadores.lojaPin.el.classList.remove('tl-pin-bounce');
+        void marcadores.lojaPin.el.offsetWidth;
+        marcadores.lojaPin.el.classList.add('tl-pin-bounce');
+      }
+      enquadrarML();
+      return;
+    }
+    var movendo = ($('btnMapaMover') || {}).classList &&
+      $('btnMapaMover').classList.contains('ativo');
+    if (!movendo && coordOk(o.motoPos) && !o.estimativa &&
+        !(popupLoja && popupLoja.isOpen())) {
+      try {
+        var cont = mapaML.getContainer(), pt = mapaML.project(lngLat(o.motoPos));
+        var mx = 28, my = 28; /* so segue se sair de verdade (nao expulsa o destino) */
+        if (pt.x < mx || pt.x > cont.clientWidth - mx || pt.y < my || pt.y > cont.clientHeight - my)
+          mapaML.easeTo({ center: lngLat(o.motoPos), duration: reduzMovimento ? 0 : 600 });
+      } catch (_) {}
+    }
+  }
+
+  /* ---------- Criacao do mapa ML ---------- */
+  function criarMapaML(estilo) {
+    var cont = $('rastreioMapa');
+    mapaML = new maplibregl.Map({
+      container: cont,
+      style: estilo,
+      center: lngLat(TropicalCore.LOJA),
+      zoom: 14, maxZoom: 19,
+      attributionControl: { compact: false, customAttribution: '© OpenStreetMap' },
+      dragPan: false, scrollZoom: false, doubleClickZoom: false,
+      touchPitch: false, pitchWithRotate: false, dragRotate: false,
+      cooperativeGestures: false
+    });
+    mapaML.touchZoomRotate.enable(); /* pinch pode; 1 dedo rola a pagina */
+    mapaML.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
+    var carregou = false;
+    mapaML.on('load', function () {
+      carregou = true; prontoML = true; motor = 'maplibre';
+      cont.classList.remove('tl-mapa-carregando');
+      if (ultimo) { try { desenharML(ultimo.p, ultimo.o); } catch (_) { cairParaLeaflet('desenho'); } }
+    });
+    mapaML.on('error', function (e) {
+      if (!carregou && !(e && e.sourceId)) { /* erro de estilo (sem sourceId) */
+        /* Estilo recolorido falhou: tenta a URL liberty direta 1x. */
+        if (typeof estilo !== 'string' && !tentouEstiloDireto) {
+          tentouEstiloDireto = true;
+          try { mapaML.remove(); } catch (_) {}
+          mapaML = null; cont.innerHTML = '';
+          try { criarMapaML(ESTILO_URL); } catch (_) { cairParaLeaflet('estilo-direto'); }
+          return;
+        }
+        cairParaLeaflet('erro-antes-do-load');
+        return;
+      }
+      var agora = Date.now();
+      errosPosLoad = errosPosLoad.filter(function (t) { return agora - t < 10000; });
+      errosPosLoad.push(agora);
+      if (errosPosLoad.length >= 12) cairParaLeaflet('tiles-repetidos');
+    });
+    if ('ResizeObserver' in window) {
+      var timerResize = null;
+      observador = new ResizeObserver(function () {
+        clearTimeout(timerResize);
+        timerResize = setTimeout(function () { try { if (mapaML) mapaML.resize(); } catch (_) {} ajustarCartaoLoja(); }, 80);
+      });
+      var box = $('rastreioMapaBox'); if (box) observador.observe(box);
+    }
+    /* Se o load nao vier no prazo, fallback (nunca trava o rastreio). */
+    var minhaGeracao = geracao;
+    setTimeout(function () {
+      if (motor === 'carregando' && !carregou && minhaGeracao === geracao)
+        cairParaLeaflet('timeout-load');
+    }, TIMEOUT_MS);
+    var btnMover = $('btnMapaMover');
+    if (btnMover && btnMover.classList.contains('ativo')) {
+      try { mapaML.dragPan.enable(); } catch (_) {}
+    }
+  }
+
+  function iniciarML() {
+    motor = 'carregando';
+    var cont = $('rastreioMapa');
+    if (cont) cont.classList.add('tl-mapa-carregando');
+    var fonte = $('mapaFonte'); if (fonte) fonte.textContent = 'Carregando mapa de Bonfinópolis…';
+    var minhaGeracao = ++geracao;
+    var promessa = (async function () {
+      if (!webglOk()) throw new Error('webgl');
+      if (typeof maplibregl === 'undefined') {
+        var css = carregarCss(CDN_CSS[0]);
+        try { await carregarScript(CDN_JS[0]); }
+        catch (_) { await carregarScript(CDN_JS[1]); carregarCss(CDN_CSS[1]); }
+        await css;
+      }
+      if (typeof maplibregl === 'undefined' || !maplibregl.Map) throw new Error('sem-maplibregl');
+      var estilo = await buscarEstilo();
+      if (minhaGeracao !== geracao || motor !== 'carregando') return; /* ja caiu p/ Leaflet */
+      criarMapaML(estilo);
+    })();
+    comTimeout(promessa, TIMEOUT_MS).catch(function (e) {
+      if (motor === 'carregando') cairParaLeaflet((e && e.message) || 'carga');
+    });
+  }
+
+  /* ---------- Botoes Mover/Recentralizar nos dois motores ---------- */
+  function ligarBotoes() {
+    var btnMover = $('btnMapaMover'), btnCentro = $('btnMapaRecentralizar');
+    if (btnMover) btnMover.addEventListener('click', function (ev) {
+      if (motor !== 'maplibre' && motor !== 'carregando') return; /* Leaflet: handler original */
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      var ativo = btnMover.classList.toggle('ativo');
+      btnMover.textContent = ativo ? 'Travar mapa' : 'Mover mapa';
+      if (mapaML) { try { ativo ? mapaML.dragPan.enable() : mapaML.dragPan.disable(); } catch (_) {} }
+    }, true);
+    if (btnCentro) btnCentro.addEventListener('click', function (ev) {
+      if (motor !== 'maplibre' && motor !== 'carregando') return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      enquadrarML();
+    }, true);
+  }
+  ligarBotoes();
+
+  /* ---------- Entrada: mesma assinatura desenharMapaRastreio(p,o) ---------- */
+  desenharMapaRastreio = function (p, o) {
+    ultimo = { p: p, o: o || {} };
+    var box = $('rastreioMapaBox'); if (!box) return;
+    box.classList.remove('hidden');
+    if (motor === 'maplibre' && prontoML && mapaML) {
+      try { desenharML(p, ultimo.o); return; }
+      catch (_) { cairParaLeaflet('desenho-ml'); return; }
+    }
+    if (motor === 'leaflet') { desenharLeaflet(p, ultimo.o); return; }
+    if (motor === 'carregando') return; /* ultimo guardado; desenha no load */
+    /* aguardando: offline nem tenta CDN (Leaflet mostra rota/pinos) */
+    if (navigator.onLine === false) { cairParaLeaflet('offline'); return; }
+    iniciarML();
+  };
+
+  window.TLMapa = {
+    versao: 'MAPA-20261225',
+    motor: function () { return motor; },
+    pronto: function () { return prontoML; },
+    recolorirEstilo: recolorirEstilo,
+    horarioLojaTexto: horarioLojaTexto,
+    mapa: function () { return mapaML; },
+    marcadores: function () { return marcadores; }
+  };
+})();
+</script>
+<!-- MAPA-20261225:fim -->
 </body>
 </html>
