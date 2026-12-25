@@ -1017,7 +1017,7 @@ const TropicalCore = (() => {
   const CARDAPIO_VERSAO_EM = 1797950400000;
   const DEFAULT_CATEGORIAS = ['Pratos Executivos', 'Porções', 'Sanduíches', 'Pizzas', 'Bebidas', 'Sucos e Cremes'];
   const DEFAULT_PRODUTOS = [
-    {"id": 5, "nome": "Jantinha Tropical", "desc": "Prato executivo: arroz, feijão, purê ou batata, tomate e alface. Montável do seu jeito: feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango. Sem acréscimo.", "categoria": "Pratos Executivos", "preco": 30, "ativo": true, "img": "", "_syncEm": 1797950400000, "montavel": true, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Ovo frito", "preco": 2}, {"nome": "Arroz ou feijão", "preco": 10}, {"nome": "Frango ou bife bovino", "preco": 7}, {"nome": "Batata frita ou purê", "preco": 5}, {"nome": "Salada", "preco": 5}]}]},
+    {"id": 5, "nome": "Jantinha Tropical", "desc": "Prato executivo: arroz, feijão, purê ou batata, tomate e alface. Montável do seu jeito: feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango. Sem acréscimo.", "categoria": "Pratos Executivos", "preco": 30, "precoMeia": 15, "meiaInteira": true, "ativo": true, "img": "", "_syncEm": 1797950400000, "montavel": true, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Ovo frito", "preco": 2}, {"nome": "Arroz ou feijão", "preco": 10}, {"nome": "Frango ou bife bovino", "preco": 7}, {"nome": "Batata frita ou purê", "preco": 5}, {"nome": "Salada", "preco": 5}]}]},
     {"id": 101, "nome": "Contra Filé na Chapa", "desc": "Arroz, tropeiro, batata, vinagrete.", "categoria": "Porções", "preco": 100, "ativo": true, "img": "", "_syncEm": 1797950400000},
     {"id": 102, "nome": "Caranha Frita", "desc": "", "categoria": "Porções", "preco": 55, "ativo": true, "img": "", "_syncEm": 1797950400000},
     {"id": 103, "nome": "Frango Frito", "desc": "", "categoria": "Porções", "preco": 45, "ativo": true, "img": "", "_syncEm": 1797950400000},
@@ -3785,6 +3785,17 @@ let pagamentoDeliveryEscolhido = 'PIX';
 let detalheAtual = null; // { produto, qtd }
 
 function ehMontavel(p) { return !!p && (p.montavel === true || /jantinha/i.test(p.nome || '')); }
+/* Prato executivo MEIA/INTEIRA (25/12/2026): inteira = preco atual do
+   item; meia = precoMeia configuravel no ADM (sem campo salvo, metade
+   do preco atual). Nada inventado alem da metade proporcional. */
+function ehMeiaInteira(p) { return !!p && (p.meiaInteira === true || ehMontavel(p)); }
+function precoInteiraProduto(p) { return precoProduto(p); }
+function precoMeiaProduto(p) {
+  const m = parseDinheiroBR(p && p.precoMeia);
+  if (Number.isFinite(m) && m > 0) return Math.round(m * 100) / 100;
+  const base = precoProduto(p);
+  return Number.isFinite(base) ? Math.round(base * 50) / 100 : NaN;
+}
 const OPCOES_JANTINHA = [
   { grupo: 'Feijão', opcoes: ['Feijão de caldo', 'Feijão tropeiro'] },
   { grupo: 'Acompanhamento', opcoes: ['Purê', 'Batata'] },
@@ -3814,6 +3825,18 @@ function rotuloOpcao(e, montavel) {
    (base + acréscimos). Escolha que não existe mais invalida o item. */
 function validarEscolhas(p, detalheBruto, opcoesLegado) {
   const detalhe = [];
+  let tamanho = null;
+  let precoBase = precoProduto(p);
+  if (ehMeiaInteira(p)) {
+    const escT = (Array.isArray(detalheBruto) ? detalheBruto : [])
+      .find(e => e && e.grupo === 'Tamanho');
+    const nomeT = escT ? String(escT.nome || '').trim().toUpperCase() : '';
+    if (nomeT && nomeT !== 'MEIA' && nomeT !== 'INTEIRA') return null;
+    tamanho = nomeT || 'INTEIRA'; /* legado sem tamanho = inteira (preco antigo) */
+    precoBase = tamanho === 'MEIA' ? precoMeiaProduto(p) : precoInteiraProduto(p);
+    if (!Number.isFinite(precoBase) || precoBase < 0) return null;
+    detalhe.push({ grupo: 'Tamanho', nome: tamanho, preco: 0 });
+  }
   if (ehMontavel(p)) {
     const nomes = Array.isArray(detalheBruto) && detalheBruto.length
       ? detalheBruto.filter(e => e && OPCOES_JANTINHA.some(g => g.grupo === e.grupo)).map(e => e.nome)
@@ -3839,10 +3862,10 @@ function validarEscolhas(p, detalheBruto, opcoesLegado) {
     if (!g.multiplo && validas.length > 1) return null;
     detalhe.push(...validas);
   }
-  if (bruto.some(e => e && !grupos.some(g => g.grupo === e.grupo) &&
+  if (bruto.some(e => e && e.grupo !== 'Tamanho' && !grupos.some(g => g.grupo === e.grupo) &&
       !OPCOES_JANTINHA.some(g => g.grupo === e.grupo))) return null;
-  const preco = Math.round((precoProduto(p) + detalhe.reduce((a, e) => a + e.preco, 0)) * 100) / 100;
-  return { detalhe, opcoes: detalhe.map(e => rotuloOpcao(e, ehMontavel(p))), preco };
+  const preco = Math.round((precoBase + detalhe.reduce((a, e) => a + e.preco, 0)) * 100) / 100;
+  return { detalhe, opcoes: detalhe.map(e => rotuloOpcao(e, ehMontavel(p))), preco, tamanho };
 }
 function qtdNoCarrinho(id) {
   return carrinho.filter(i => String(i.id) === String(id)).reduce((a, b) => a + b.qtd, 0);
@@ -3879,7 +3902,8 @@ function restaurarSacola() {
     if (existente) existente.qtd = Math.min(QTD_MAX_ITEM, existente.qtd + qtd);
     else restaurada.push({ chave, id: p.id,
       nome: opcoes.length ? `${p.nome} — ${opcoes.join(', ')}` : p.nome,
-      categoria: p.categoria, preco: escolhas.preco, qtd, opcoes, opcoesDetalhe: detalhe, obs });
+      categoria: p.categoria, preco: escolhas.preco, qtd, opcoes, opcoesDetalhe: detalhe, obs,
+      tamanho: escolhas.tamanho || undefined });
   });
   return restaurada;
 }
@@ -4590,7 +4614,7 @@ function renderCardapio() {
         <h3 class="font-semibold text-base mt-0.5 cursor-pointer" data-detail-id="${esc(p.id)}">${esc(p.nome)}</h3>
         <p class="text-xs text-[#716154] mt-1 flex-1">${esc(p.desc || '')}</p>
         <div class="flex items-center justify-between pt-3 mt-3 border-t border-[#9a4a3c]/10">
-          <span class="font-bold text-sm">${gruposProduto(p).some(g => g.opcoes.some(o => o.preco > 0)) ? 'a partir de ' : ''}${TropicalCore.fmtBRL(precoProduto(p))}</span>
+          <span class="font-bold text-sm">${ehMeiaInteira(p) ? `MEIA ${TropicalCore.fmtBRL(precoMeiaProduto(p))} · INTEIRA ${TropicalCore.fmtBRL(precoInteiraProduto(p))}` : `${gruposProduto(p).some(g => g.opcoes.some(o => o.preco > 0)) ? 'a partir de ' : ''}${TropicalCore.fmtBRL(precoProduto(p))}`}</span>
           ${botaoAdicionarHTML(p)}
         </div>
       </div>
@@ -4631,12 +4655,14 @@ function _adicionarAoCarrinhoReal(p, qtd, opcoes, obs, opcoesDetalhe) {
   const qtdPedida = Math.max(1, Math.floor(Number(qtd) || 1));
   if (existente) {
     existente.preco = escolhas.preco;
+    existente.tamanho = escolhas.tamanho || undefined;
     existente.qtd = Math.min(QTD_MAX_ITEM, existente.qtd + qtdPedida);
     if (existente.qtd >= QTD_MAX_ITEM) showToast(`Máximo de ${QTD_MAX_ITEM} por item na sacola.`);
   } else {
     carrinho.push({ chave, id: p.id, nome: nomeItem, categoria: p.categoria,
       preco: escolhas.preco, qtd: Math.min(QTD_MAX_ITEM, qtdPedida),
-      opcoes, opcoesDetalhe: escolhas.detalhe, obs: String(obs || '').slice(0, 140) });
+      opcoes, opcoesDetalhe: escolhas.detalhe, obs: String(obs || '').slice(0, 140),
+      tamanho: escolhas.tamanho || undefined });
   }
   renderCart();
   return true;
@@ -4821,10 +4847,15 @@ function abrirDetalhe(id) {
       <div>
         <div class="text-[11px] font-semibold text-[#716154] mt-2 mb-1">${esc(g.grupo)}${g.obrigatorio ? ' *' : ''}${g.multiplo ? ' (pode marcar vários)' : ''}</div>
         <div class="flex flex-wrap gap-1.5" data-grupo="${gi}" data-multiplo="${g.multiplo ? '1' : ''}" role="${g.multiplo ? 'group' : 'radiogroup'}" aria-label="${esc(g.grupo)}">
-          ${g.opcoes.map((o) => `<button type="button" data-opcao="${esc(o.nome)}" ${g.multiplo ? 'aria-pressed="false"' : 'role="radio" aria-checked="false"'} class="opcao-pill">${esc(o.nome)}${o.preco > 0 ? ` +${TropicalCore.fmtBRL(o.preco)}` : ''}</button>`).join('')}
+          ${g.opcoes.map((o) => `<button type="button" data-opcao="${esc(o.nome)}" ${g.multiplo ? 'aria-pressed="false"' : 'role="radio" aria-checked="false"'} class="opcao-pill">${esc(o.nome)}${o.precoExibicao != null ? ` — ${TropicalCore.fmtBRL(o.precoExibicao)}` : (o.preco > 0 ? ` +${TropicalCore.fmtBRL(o.preco)}` : '')}</button>`).join('')}
         </div>
       </div>`).join('');
     box.classList.remove('hidden');
+    const btnInteira = box.querySelector('[data-grupo="0"] [data-opcao="INTEIRA"]');
+    if (btnInteira && ehMeiaInteira(p)) {
+      btnInteira.classList.add('opcao-ativa');
+      btnInteira.setAttribute('aria-checked', 'true');
+    }
   } else {
     box.innerHTML = '';
     box.classList.add('hidden');
@@ -4841,11 +4872,17 @@ function fecharDetalhe() {
   atualizarModalAberto();
 }
 function gruposDetalhe(p) {
+  const tamanho = ehMeiaInteira(p)
+    ? [{ grupo: 'Tamanho', obrigatorio: true, multiplo: false, opcoes: [
+        { nome: 'MEIA', preco: Math.round((precoMeiaProduto(p) - precoProduto(p)) * 100) / 100,
+          precoExibicao: precoMeiaProduto(p) },
+        { nome: 'INTEIRA', preco: 0, precoExibicao: precoInteiraProduto(p) } ] }]
+    : [];
   const jantinha = ehMontavel(p)
     ? OPCOES_JANTINHA.map(g => ({ grupo: g.grupo, obrigatorio: true, multiplo: false,
         opcoes: g.opcoes.map(nome => ({ nome, preco: 0 })) }))
     : [];
-  return [...jantinha, ...gruposProduto(p)];
+  return [...tamanho, ...jantinha, ...gruposProduto(p)];
 }
 function escolhasDetalhe() {
   if (!detalheAtual) return [];
@@ -5158,7 +5195,8 @@ $('checkoutForm').addEventListener('submit', async (e) => {
     const qtd = Math.min(QTD_MAX_ITEM, qtdBruta);
     itensValidos.push({ ...i, opcoes: escolhas.opcoes, opcoesDetalhe: escolhas.detalhe,
       nome: escolhas.opcoes.length ? `${p.nome} — ${escolhas.opcoes.join(', ')}` : p.nome,
-      categoria: p.categoria, preco: precoAtual, qtd });
+      categoria: p.categoria, preco: precoAtual, qtd,
+      tamanho: escolhas.tamanho || undefined });
   });
   if (problemas.length) {
     carrinho = itensValidos;
@@ -5201,7 +5239,8 @@ $('checkoutForm').addEventListener('submit', async (e) => {
     // se o aparelho fechar, o envio para a nuvem continua pendente, não some.
     pendenteEnvio: true, pendenteEnvioEm: new Date().toISOString(),
     itens: itensValidos.map(i => ({ id: i.id, nome: i.nome, categoria: i.categoria,
-      preco: i.preco, qtd: i.qtd, opcoes: i.opcoes, opcoesDetalhe: i.opcoesDetalhe || [], obs: i.obs }))
+      preco: i.preco, qtd: i.qtd, opcoes: i.opcoes, opcoesDetalhe: i.opcoesDetalhe || [], obs: i.obs,
+      tamanho: i.tamanho || undefined }))
   };
   if (mod.startsWith('Mesa') && mesaAtual) pedido.mesa = mesaAtual; // delivery/retirada: sem campo mesa
   db.pedidos.unshift(pedido);
@@ -9388,7 +9427,7 @@ function pintarDestaques(){
    '<div class="tlx-card-body"><span class="tlx-card-cat"><span class="tl-ico" aria-hidden="true">'+escT(cat.trim().charAt(0).toUpperCase()||'•')+'</span>'+escT(cat)+'</span>'+
    '<h3 class="tlx-card-nome" data-tlx-detail="'+escT(p.id)+'">'+escT(p.nome)+'</h3>'+
    '<p class="tlx-card-desc">'+escT(p.desc||'')+'</p>'+
-   '<div class="tlx-card-foot"><span class="tlx-card-preco">'+escT(brl(preco(p)))+'</span>'+
+   '<div class="tlx-card-foot"><span class="tlx-card-preco"'+(montavel(p)?' style="font-size:13px;line-height:1.35"':'')+'>'+escT(montavel(p)&&typeof precoMeiaProduto==='function'?('MEIA '+brl(precoMeiaProduto(p))+' · INTEIRA '+brl(preco(p))):brl(preco(p)))+'</span>'+
    '<button type="button" class="tlx-add'+(n>0?' na-sacola':'')+'" data-tlx-add="'+escT(p.id)+'" aria-label="Adicionar '+escT(p.nome)+' à sacola">'+(n>0?'<i class="fa-solid fa-bag-shopping"></i> Na sacola • '+n:'+ Adicionar')+'</button></div></div></article>'}).join('')
   :'<p class="tlx-sec-sub">Nenhum item nesta categoria agora.</p>';
 }
@@ -10103,5 +10142,234 @@ if(overlayCadastro&&window.MutationObserver){
 </script>
 <!-- FOODDASH-20261225:fim-cliente -->
 <!-- FOODDASH-20261225:fim -->
+<!-- MSE-20261225:inicio menu contido + switches OFF/ON + executivo meia/inteira -->
+<!-- MSE-20261225:comum switches vermelho OFF / verde ON (25/12/2026) -->
+<style id="tl-mse-switches">
+/* ===== Switches: desligado VERMELHO "✕ OFF", ligado VERDE "✓ ON" =====
+   Branco sobre #b3261e = 6,54:1 e sobre #1e7a34 = 5,40:1 (AA).
+   Alvo >= 44px. Corrige o fundo branco que o Food Dash punha em todo
+   input (input{background:#fff!important}) e apagava o switch. */
+input.toggle-check{appearance:none!important;-webkit-appearance:none!important;
+ width:76px!important;height:44px!important;min-width:76px;min-height:44px;
+ border-radius:999px;background:#b3261e!important;border:2px solid #7f1d1d!important;
+ position:relative;cursor:pointer;flex:none;margin:0;padding:0!important;
+ box-shadow:inset 0 2px 6px rgba(0,0,0,.35);transition:background .25s,border-color .25s}
+input.toggle-check::before{content:"OFF";position:absolute;right:10px;top:50%;
+ transform:translateY(-50%);color:#fff;font-size:11px;font-weight:900;letter-spacing:.03em;pointer-events:none}
+input.toggle-check::after{content:"✕";position:absolute;top:3px;left:3px;width:34px;height:34px;
+ border-radius:50%;background:#fff;color:#b3261e;font-size:16px;font-weight:900;
+ display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:left .25s}
+input.toggle-check:checked{background:#1e7a34!important;border-color:#14532d!important}
+input.toggle-check:checked::before{content:"ON";right:auto;left:11px}
+input.toggle-check:checked::after{content:"✓";left:35px;color:#1e7a34}
+input.toggle-check:focus-visible{outline:3px solid #a84300;outline-offset:2px}
+input.toggle-check:disabled{opacity:.55;cursor:not-allowed}
+label:has(>input.toggle-check){min-height:44px}
+/* Visível/Oculto do cardápio (ADM): NÃO vermelho, SIM verde */
+.switch-visivel{width:92px!important;height:44px!important;min-width:92px;min-height:44px;
+ border-radius:999px;background:#b3261e!important;border:2px solid #7f1d1d!important;
+ position:relative;cursor:pointer;flex:none;padding:0;transition:background .25s,border-color .25s}
+.switch-visivel::after{content:"✕";position:absolute;top:3px;left:3px;width:34px;height:34px;
+ border-radius:50%;background:#fff;color:#b3261e;font-size:16px;font-weight:900;
+ display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:left .25s}
+.switch-visivel.on{background:#1e7a34!important;border-color:#14532d!important}
+.switch-visivel.on::after{content:"✓";left:51px;color:#1e7a34}
+.switch-visivel .sv-txt{position:absolute;top:50%;transform:translateY(-50%);
+ font-size:11px;font-weight:900;letter-spacing:.03em;color:#fff!important;pointer-events:none}
+.switch-visivel .sv-sim{left:9px;opacity:0;transition:opacity .2s}
+.switch-visivel .sv-sim::before{content:"✓ "}
+.switch-visivel .sv-nao{right:8px;opacity:1;transition:opacity .2s}
+.switch-visivel .sv-nao::before{content:"✕ "}
+.switch-visivel.on .sv-sim{opacity:1}
+.switch-visivel.on .sv-nao{opacity:0}
+.switch-visivel:focus-visible{outline:3px solid #a84300;outline-offset:2px}
+/* LED crítico (motoboy ativo no ADM, online/offline no motoboy) */
+.switch-led{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-height:44px;min-width:92px;padding:8px 14px;border-radius:999px;cursor:pointer;
+ background:#b3261e!important;border:2px solid #7f1d1d!important;color:#fff!important;
+ font-size:12px;font-weight:900;letter-spacing:.04em;box-shadow:0 3px 0 #7f1d1d}
+.switch-led::before{content:"✕";font-weight:900}
+.switch-led.on{background:#1e7a34!important;border-color:#14532d!important;box-shadow:0 3px 0 #14532d}
+.switch-led.on::before{content:"✓"}
+.switch-led .led{width:10px;height:10px;border-radius:50%;background:#fff!important;
+ box-shadow:0 0 0 2px rgba(255,255,255,.45);flex:none}
+.switch-led:focus-visible{outline:3px solid #a84300;outline-offset:2px}
+/* Sim/Não deslizando (troco no cliente): Não vermelho, Sim verde */
+.toggle-simnao{border:2px solid #e8c39c!important;background:#fff!important;min-height:50px}
+.toggle-simnao .toggle-gota{background:#b3261e!important}
+.toggle-simnao.sim .toggle-gota{background:#1e7a34!important}
+.toggle-simnao button{min-height:44px;font-weight:850}
+.toggle-simnao button[aria-checked="true"]{color:#fff!important}
+.toggle-simnao button[data-troco="nao"][aria-checked="true"]::before{content:"✕ "}
+.toggle-simnao button[data-troco="sim"][aria-checked="true"]::before{content:"✓ "}
+/* Checkboxes de configuração/consentimento: caixa 44px, ✕ vermelho /
+   ✓ verde, estado legível sem depender só da cor */
+input[type="checkbox"]:not(.toggle-check){appearance:none!important;-webkit-appearance:none!important;
+ width:44px!important;height:44px!important;min-width:44px;min-height:44px;flex:none;
+ border-radius:12px;background:#b3261e!important;border:3px solid #7f1d1d!important;
+ position:relative;cursor:pointer;margin:0;padding:0!important;vertical-align:middle}
+input[type="checkbox"]:not(.toggle-check)::before{content:"✕";position:absolute;inset:0;
+ display:grid;place-items:center;color:#fff;font-size:20px;font-weight:900;pointer-events:none}
+input[type="checkbox"]:not(.toggle-check):checked{background:#1e7a34!important;border-color:#14532d!important}
+input[type="checkbox"]:not(.toggle-check):checked::before{content:"✓";color:#fff}
+input[type="checkbox"]:not(.toggle-check):focus-visible{outline:3px solid #a84300;outline-offset:2px}
+input[type="checkbox"]:not(.toggle-check):disabled{opacity:.55;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){
+ input.toggle-check::after,.switch-visivel::after{transition:none}}
+</style>
+<script>
+/* aria-checked sempre igual ao estado real dos switches (inclusive
+   quando o valor é posto por código, sem evento change). */
+(function(){
+'use strict';
+function sincronizarSwitches(){
+ document.querySelectorAll('input.toggle-check[role="switch"]').forEach(function(el){
+  var v=el.checked?'true':'false';
+  if(el.getAttribute('aria-checked')!==v)el.setAttribute('aria-checked',v);
+ });
+ /* Avisos ativados (ADM) e Fechado do dia viram switch de verdade */
+ document.querySelectorAll('#tlCfgAtivo,input[id^="empSem"][id$="Fechado"]').forEach(function(el){
+  if(el.getAttribute('role')!=='switch')el.setAttribute('role','switch');
+  var v=el.checked?'true':'false';
+  if(el.getAttribute('aria-checked')!==v)el.setAttribute('aria-checked',v);
+ });
+}
+document.addEventListener('change',function(e){
+ if(e.target&&e.target.matches&&e.target.matches('input[type="checkbox"]'))sincronizarSwitches();
+},true);
+sincronizarSwitches();
+setInterval(sincronizarSwitches,900);
+})();
+</script>
+<!-- MSE-20261225:cliente menu tres pontinhos contido na tela -->
+<style id="tl-mse-menu">
+/* Menu ⋮: largura própria (a regra .clean-card{max-width:100%} espremia
+   o painel na largura do botão, 44px, e o texto vazava p/ fora do fundo
+   branco — print do Fabio 25/12/2026). */
+#originMenu{position:relative;z-index:90}
+#originMenu .origin-menu-panel{position:absolute;right:0;top:calc(100% + 8px);
+ width:min(264px,calc(100vw - 24px))!important;
+ min-width:min(264px,calc(100vw - 24px))!important;
+ max-width:calc(100vw - 24px)!important;box-sizing:border-box;
+ padding:8px!important;overflow:hidden;border-radius:18px;
+ background:#fff!important;border:1px solid var(--fd-line,#f2dbc6)!important;
+ box-shadow:0 18px 44px rgba(122,58,18,.28)!important;z-index:90}
+#originMenu .origin-menu-panel a,#originMenu .origin-menu-panel button{
+ display:flex;width:100%;box-sizing:border-box;min-height:48px;align-items:center;
+ gap:10px;padding:10px 12px;font-size:14px;line-height:1.25;font-weight:700;
+ white-space:normal;overflow-wrap:anywhere;text-align:left;background:#fff!important;
+ border:0;border-radius:12px;color:var(--fd-ink,#1c130c)!important;cursor:pointer}
+#originMenu .origin-menu-panel a:hover,#originMenu .origin-menu-panel button:hover,
+#originMenu .origin-menu-panel a:focus-visible,#originMenu .origin-menu-panel button:focus-visible{
+ background:var(--fd-bg,#fff1e6)!important;outline:none}
+#originMenu .origin-menu-panel a i,#originMenu .origin-menu-panel button i{
+ flex:0 0 20px;text-align:center;font-size:15px}
+#originMenu .origin-menu-panel .mse-menu-txt{min-width:0;overflow-wrap:anywhere}
+#originMenu .mse-menu-topo{display:flex;align-items:center;justify-content:space-between;
+ gap:8px;padding:2px 4px 6px 12px;font-size:12px;font-weight:900;letter-spacing:.06em;
+ text-transform:uppercase;color:var(--fd-muted,#5f4a3a)}
+#originMenu .mse-menu-x{width:44px!important;height:44px;min-width:44px;min-height:44px!important;
+ flex:none;display:grid!important;place-items:center;padding:0!important;border-radius:999px!important;
+ background:var(--fd-bg,#fff1e6)!important;border:1.5px solid var(--fd-line,#f2dbc6)!important;
+ color:var(--fd-ink,#1c130c)!important;font-size:17px;font-weight:900;line-height:1}
+</style>
+<script>
+/* Menu ⋮ contido: abre dentro da tela em qualquer largura, fecha ao
+   tocar fora, com Esc e com o X; aria-expanded sempre certo. */
+(function(){
+'use strict';
+var menu=document.getElementById('originMenu');
+if(!menu)return;
+var btn=menu.querySelector(':scope > button');
+var painel=menu.querySelector('.origin-menu-panel');
+if(!btn||!painel)return;
+btn.setAttribute('aria-haspopup','menu');
+btn.setAttribute('aria-expanded','false');
+btn.setAttribute('aria-label','Abrir menu');
+painel.setAttribute('role','menu');
+painel.setAttribute('aria-label','Menu');
+/* texto solto de cada item vira span (quebra dentro do painel) */
+painel.querySelectorAll('a,button').forEach(function(item){
+ item.setAttribute('role','menuitem');
+ Array.prototype.slice.call(item.childNodes).forEach(function(no){
+  if(no.nodeType===3&&no.textContent.trim()){
+   var sp=document.createElement('span');
+   sp.className='mse-menu-txt';sp.textContent=no.textContent.trim();
+   item.replaceChild(sp,no);
+  }
+ });
+});
+/* topo com X de fechar */
+if(!painel.querySelector('.mse-menu-topo')){
+ var topo=document.createElement('div');
+ topo.className='mse-menu-topo';
+ topo.innerHTML='<span>Menu</span>';
+ var x=document.createElement('button');
+ x.type='button';x.className='mse-menu-x';x.id='mseMenuFechar';
+ x.setAttribute('aria-label','Fechar menu');x.textContent='✕';
+ x.addEventListener('click',function(e){e.stopPropagation();fechar(true);});
+ topo.appendChild(x);
+ painel.insertBefore(topo,painel.firstChild);
+}
+function estaAberto(){return menu.classList.contains('open');}
+function prenderNaTela(){
+ /* right do painel é relativo ao contêiner #originMenu: desloca p/
+    caber com 12px de respiro dos dois lados, em 320px ou desktop.
+    Largura por offsetWidth: getBoundingClientRect().width durante a
+    transição scale(0.85)->1 mede ~224px em vez de 264px e o painel
+    assentava fora da tela em 320px (x=-18, testador 25/12/2026).
+    Âncora no contêiner, não no botão (botão tem transform no
+    hover/active e desloca a medida). Sem arredondar: round comia
+    até 0,5px do respiro. */
+ painel.style.right='0px';
+ var largura=painel.offsetWidth;
+ var ancora=menu.getBoundingClientRect().right;
+ var tela=document.documentElement.clientWidth||window.innerWidth;
+ var direita=Math.min(ancora,tela-12);
+ var esquerda=direita-largura;
+ if(esquerda<12){esquerda=12;direita=esquerda+largura;}
+ painel.style.right=(ancora-direita)+'px';
+}
+function abrir(){
+ menu.classList.add('open');
+ btn.setAttribute('aria-expanded','true');
+ btn.setAttribute('aria-label','Fechar menu');
+ prenderNaTela();
+ requestAnimationFrame(prenderNaTela);
+ /* cinto e suspensório: reaplica quando a transição de abertura
+    termina (scale assentado), mesmo se algo mudar no caminho */
+ setTimeout(function(){if(estaAberto())prenderNaTela();},300);
+}
+function fechar(devolverFoco){
+ if(!estaAberto())return;
+ menu.classList.remove('open');
+ btn.setAttribute('aria-expanded','false');
+ btn.setAttribute('aria-label','Abrir menu');
+ if(devolverFoco)btn.focus();
+}
+window.toggleOriginMenu=function(){estaAberto()?fechar(false):abrir();};
+window.fecharOriginMenu=function(){fechar(false);};
+/* tocar num item fecha (os com onclick antigo já alternavam: fechar de
+   novo aqui é no-op, nunca reabre) */
+painel.addEventListener('click',function(e){
+ if(e.target.closest('.mse-menu-x'))return;
+ if(e.target.closest('a,button'))fechar(false);
+});
+document.addEventListener('pointerdown',function(e){
+ if(estaAberto()&&!menu.contains(e.target))fechar(false);
+},true);
+document.addEventListener('keydown',function(e){
+ if(e.key==='Escape'&&estaAberto())fechar(true);
+});
+painel.addEventListener('transitionend',function(e){
+ if(estaAberto()&&e.propertyName==='transform')prenderNaTela();
+});
+window.addEventListener('resize',function(){if(estaAberto())prenderNaTela();});
+window.addEventListener('orientationchange',function(){
+ if(estaAberto())setTimeout(prenderNaTela,80);
+});
+})();
+</script>
+<!-- MSE-20261225:fim -->
 </body>
 </html>
