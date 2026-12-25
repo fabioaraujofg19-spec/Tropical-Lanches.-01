@@ -8198,6 +8198,22 @@ var PAPEL=document.getElementById('loginMoto')?'motoboy':(document.getElementByI
 var PROJETO='tropical-lanches-sistema';
 function apiKey(){try{return FIREBASE_CONFIG.apiKey}catch(e){return ''}}
 function fsUrl(caminho){return 'https://firestore.googleapis.com/v1/projects/'+PROJETO+'/databases/(default)/documents/'+caminho+'?key='+apiKey()}
+/* Gravar no Firestore exige login (regra logado()): sem Authorization a
+   nuvem responde 403. Login anonimo automatico, igual ao resto do painel. */
+var tokenPushCache={token:'',exp:0};
+async function tokenPush(forcar){
+ if(!forcar&&tokenPushCache.token&&tokenPushCache.exp>Date.now()+60000)return tokenPushCache.token;
+ var r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+apiKey(),
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});
+ if(!r.ok)throw new Error('Nao consegui entrar na nuvem (erro '+r.status+'). Confira a internet e tente de novo.');
+ var d=await r.json();tokenPushCache={token:d.idToken||'',exp:Date.now()+50*60*1000};
+ return tokenPushCache.token}
+async function fetchFsAuth(url,opts){
+ opts=opts||{};var token=await tokenPush(false);
+ var montar=function(t){var o=Object.assign({},opts);o.headers=Object.assign({},opts.headers||{},{'Authorization':'Bearer '+t});return o};
+ var r=await fetch(url,montar(token));
+ if(r.status===401||r.status===403){token=await tokenPush(true);r=await fetch(url,montar(token))}
+ return r}
 function decCampos(fields){var o={};Object.keys(fields||{}).forEach(function(k){var v=fields[k];
  o[k]=('stringValue'in v)?v.stringValue:('booleanValue'in v)?v.booleanValue:('integerValue'in v)?Number(v.integerValue):('doubleValue'in v)?v.doubleValue:null});return o}
 function codCampos(doc){var f={};Object.keys(doc).forEach(function(k){var v=doc[k];
@@ -8215,11 +8231,13 @@ window.tlCarregarConfigPush=async function(){
  configLida=true;window.TL_CARTEIRO_URL=config&&config.carteiroUrl||'';
  pintarBotoes();return config};
 window.tlSalvarConfigPush=async function(nova){
+ /* Whitelist da nuvem: SO estes campos sobem. A chave do dono nunca
+    entra aqui (fica no localStorage do aparelho do ADM). */
  var doc={carteiroUrl:String(nova.carteiroUrl||'').trim().replace(/\/+$/,''),
   vapidPublic:String(nova.vapidPublic||'').trim(),ativo:nova.ativo!==false,
   atualizadoEm:new Date().toISOString()};
  var mascara=Object.keys(doc).map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
- var r=await fetch(fsUrl('tl_config/notificacoes')+'&'+mascara,{method:'PATCH',
+ var r=await fetchFsAuth(fsUrl('tl_config/notificacoes')+'&'+mascara,{method:'PATCH',
   headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:codCampos(doc)})});
  if(!r.ok)throw new Error('Nao consegui salvar na nuvem (erro '+r.status+'). Confira a internet e tente de novo.');
  config=doc;configLida=true;localStorage.setItem('tl_push_config',JSON.stringify(config));
@@ -8262,7 +8280,7 @@ window.tlAtivarAvisos=async function(nome,telefone){
   plataforma:ehIOS?'iphone':(/Android/.test(navigator.userAgent)?'android':'computador'),
   ativo:true,atualizadoEm:new Date().toISOString()};
  var mascara=Object.keys(doc).map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
- var r=await fetch(fsUrl('tl_tokens/'+idAparelho())+'&'+mascara,{method:'PATCH',
+ var r=await fetchFsAuth(fsUrl('tl_tokens/'+idAparelho())+'&'+mascara,{method:'PATCH',
   headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:codCampos(doc)})});
  if(!r.ok)return{ok:false,motivo:'Não consegui registrar o aparelho. Tente de novo com internet.'};
  localStorage.setItem('tl_avisos','1');pintarBotoes();
@@ -8270,7 +8288,7 @@ window.tlAtivarAvisos=async function(nome,telefone){
 window.tlDesativarAvisos=async function(){
  try{var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription();
   if(sub)await sub.unsubscribe()}catch(e){}
- try{await fetch(fsUrl('tl_tokens/'+idAparelho()),{method:'DELETE'})}catch(e){}
+ try{await fetchFsAuth(fsUrl('tl_tokens/'+idAparelho()),{method:'DELETE'})}catch(e){}
  localStorage.removeItem('tl_avisos');pintarBotoes();return{ok:true}};
 /* gatilhos de status -> carteiro /evento (ele confere o status real no Firestore) */
 var enviados={};try{enviados=JSON.parse(localStorage.getItem('tl_eventos_enviados')||'{}')}catch(e){}
