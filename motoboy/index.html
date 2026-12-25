@@ -8146,5 +8146,25 @@ TropicalCore.onSync((msg) => {
 })();
 </script>
 <!-- MAPA-MOTO-20261225:fim -->
+<!-- LAYOUT-20261225:inicio upgrade visual motoboy (Operate, mesma identidade) -->
+<style id="tl-layout-20261225">
+:root{--tlx-deep:#5f2f26;--tlx-cond:"Roboto Condensed","Arial Narrow","Liberation Sans Narrow","DejaVu Sans Condensed",sans-serif}
+#loginMoto{background:linear-gradient(155deg,#5f2f26 0%,#7a3b2e 55%,#8a4234 100%)!important;position:relative;overflow:hidden}
+#loginMoto::after{content:"TROPICAL";position:absolute;left:50%;bottom:-.34em;transform:translateX(-50%);font-family:var(--tlx-cond);font-weight:800;font-size:clamp(90px,24vw,220px);line-height:1;color:transparent;-webkit-text-stroke:1.5px rgba(250,246,240,.16);pointer-events:none;white-space:nowrap}
+#loginMoto .clean-card{position:relative;z-index:2;border-radius:26px!important;box-shadow:0 24px 54px rgba(0,0,0,.32)!important}
+#loginMoto h1{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:34px!important;letter-spacing:.01em}
+#motoApp>header.clean-card{background:linear-gradient(140deg,#5f2f26,#7a3b2e)!important;color:#faf6f0;border:0!important;border-radius:24px!important;box-shadow:0 16px 38px rgba(95,47,38,.30)!important}
+#motoNome{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:21px!important;letter-spacing:.02em;color:#faf6f0}
+#motoStatusTxt{color:#bcd6b8!important;font-weight:700}
+#motoApp>header .text-\[\#8a7a6a\]{color:#f0dccf!important}
+#motoApp>header a{color:#bcd6b8!important}
+#motoApp>header .btn-outline{background:rgba(250,246,240,.12)!important;color:#faf6f0!important;border:1px solid rgba(250,246,240,.38)!important;min-height:44px}
+#kpiRota,#kpiDone,#kpiGanhos{font-family:var(--tlx-cond);font-weight:800;font-size:clamp(20px,5.6vw,30px)!important;line-height:1.05;white-space:nowrap}
+.clean-card{border-radius:20px!important}
+.btn-accent{border-radius:14px!important}
+.input-clean{border-radius:14px!important;min-height:46px}
+#motoTabs button{min-height:46px;font-weight:700}
+</style>
+<!-- LAYOUT-20261225:fim -->
 </body>
 </html>
