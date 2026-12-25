@@ -6135,7 +6135,7 @@ else iniciar();
       }
       if (ajuda && ajudaTexto) {
         ajudaTexto.innerHTML = ios
-          ? 'No iPhone/iPad: toque em <strong>Compartilhar</strong> (o quadrado com a seta para cima, no Safari), depois em <strong>Adicionar à Tela de Início</strong> e em <strong>Adicionar</strong>. O ícone da Tropical fica na tela inicial, igual a um app.'
+          ? 'No iPhone/iPad, use o <strong>Compartilhar do próprio Safari</strong> (o quadrado com a seta para cima: iPhone na barra de baixo, iPad no topo à direita), role a lista e toque em <strong>Adicionar à Tela de Início</strong>, depois em <strong>Adicionar</strong>. Não achou? Role a lista para baixo. Não precisa de cadastro no Safari.'
           : 'No Android: toque no menu <strong>⋮</strong> do navegador e em <strong>Instalar app</strong> (ou <strong>Adicionar à tela inicial</strong>). O ícone da Tropical fica na tela inicial, igual a um app.';
         ajuda.hidden = !ajuda.hidden;
       }
@@ -6197,6 +6197,10 @@ else iniciar();
   .tl-baixar-nota{flex:1 1 100%;font-size:13px;font-weight:600;color:#5b4a3f}
   .tl-guia-fundo{position:fixed;inset:0;background:rgba(20,10,8,.62);z-index:9998;display:flex;align-items:flex-end;justify-content:center;padding:12px}
   .tl-guia{background:#fff;color:#403027;border-radius:20px;max-width:480px;width:100%;max-height:92vh;overflow:auto;padding:20px;font:400 17px/1.5 system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  /* X-GUIA-20261225: X fixo (sticky) no topo do guia, sempre visivel sem
+     rolar; barra reserva o espaco, nao cobre titulo/passo 1 */
+  .tl-guia-topo{position:sticky;top:-20px;z-index:6;display:flex;justify-content:flex-end;margin:-20px -20px 6px;padding:10px 10px 2px;background:#fff;border-radius:20px 20px 0 0}
+  .tl-guia .tl-guia-x{position:static;flex:0 0 auto}
   .tl-guia h2{font-size:23px;line-height:1.25;margin:0 0 8px;color:#9a4a3c}
   .tl-guia p{margin:8px 0}
   .tl-passo{display:flex;gap:12px;align-items:center;background:#fdfaf5;border:2px solid rgba(154,74,60,.18);border-radius:16px;padding:14px;margin:10px 0;font-size:18px;font-weight:700}
@@ -6205,6 +6209,21 @@ else iniciar();
   .tl-guia .grande{display:block;width:100%;min-height:56px;border-radius:14px;border:0;background:#9a4a3c;color:#fff;font:800 18px system-ui,sans-serif;padding:14px;cursor:pointer;text-align:center;text-decoration:none;margin-top:10px}
   .tl-guia .grande.claro{background:#fff;color:#9a4a3c;border:2px solid #9a4a3c}
   .tl-seta-safari{text-align:center;font-size:44px;line-height:1;color:#a86434;font-weight:900}
+  /* IPHONE-20261225: guia visual do Compartilhar do Safari (sem share da pagina) */
+  .tl-ios-aviso{background:#faf1e6;border:2px solid rgba(168,100,52,.45);border-radius:14px;padding:12px 14px;font-weight:700}
+  .tl-ios-ajuda{background:#f3ece3;border:2px solid #d8c7b4;border-radius:14px;padding:12px 14px;font-size:16px;font-weight:700;margin-top:12px}
+  .tl-ios-onde{text-align:center;font-size:20px;font-weight:900;color:#9a4a3c;margin:8px 0 2px}
+  .tl-ios-seta{text-align:center;font-size:52px;line-height:1;color:#a86434;font-weight:900;margin:2px 0}
+  .tl-safari-mock{display:flex;align-items:center;gap:10px;background:#f3ece3;border:2px solid #d8c7b4;border-radius:999px;padding:8px 14px;margin:12px 0 4px;font-weight:800;color:#716154}
+  .tl-safari-mock .tl-safari-url{flex:1;text-align:center;background:#fffefb;border-radius:999px;padding:6px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tl-safari-mock .tl-safari-share{flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:#9a4a3c;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px rgba(168,100,52,.35)}
+  .tl-passo .tl-icone-share{flex:0 0 auto;width:52px;height:52px;border-radius:14px;background:#9a4a3c;color:#fff;display:flex;align-items:center;justify-content:center}
+  @media (prefers-reduced-motion: no-preference){
+    .tl-ios-seta{animation:tlSetaIos 1s ease-in-out infinite}
+    @keyframes tlSetaIos{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+    .tl-ios-seta.cima{animation-name:tlSetaIosCima}
+    @keyframes tlSetaIosCima{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  }
   .tl-link-manual{display:block;width:100%;min-height:52px;border:2px solid #9a4a3c;border-radius:12px;padding:12px;font:700 15px system-ui,sans-serif;color:#403027;background:#fdfaf5;margin-top:8px}
   /* Cadastro do cliente aberto: a barra Baixar app entra no modal e continua alcançável */
   #loginOverlay{overflow-y:auto}
@@ -6236,6 +6255,7 @@ else iniciar();
   var embutido = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger|Twitter/i.test(ua);
   var navegadorIOSAlternativo = /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/i.test(ua);
   var ehSafariIOS = ehIOS && !embutido && !navegadorIOSAlternativo && /Safari/i.test(ua);
+  var ehIPad = /ipad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function instalado() {
     return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   }
@@ -6420,11 +6440,15 @@ else iniciar();
     guiaFocoAnterior = document.activeElement;
     var fundo = document.createElement('div');
     fundo.className = 'tl-guia-fundo'; fundo.id = 'tlGuiaFundo';
-    fundo.innerHTML = '<div class="tl-guia" role="dialog" aria-modal="true" aria-label="Como baixar o app">' + html +
+    /* X-GUIA-20261225: X de 48px fixo no topo (sticky), visivel sem
+       rolar; o botao Fechar do fim continua existindo */
+    fundo.innerHTML = '<div class="tl-guia" role="dialog" aria-modal="true" aria-label="Como baixar o app">' +
+      '<div class="tl-guia-topo"><button type="button" class="tl-fechar-x tl-guia-x" id="tlGuiaFecharX" aria-label="Fechar"><span aria-hidden="true">✕</span></button></div>' + html +
       '<button type="button" class="grande claro" id="tlGuiaFechar">Fechar</button></div>';
     document.body.appendChild(fundo);
     fundo.addEventListener('click', function (e) { if (e.target === fundo) fecharGuia(); });
     fundo.querySelector('#tlGuiaFechar').addEventListener('click', fecharGuia);
+    fundo.querySelector('#tlGuiaFecharX').addEventListener('click', fecharGuia);
     /* Acessibilidade: Esc fecha e o Tab fica preso dentro do guia */
     guiaTeclado = function (e) {
       if (e.key === 'Escape') { e.preventDefault(); fecharGuia(); return; }
@@ -6438,7 +6462,11 @@ else iniciar();
       else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
     };
     document.addEventListener('keydown', guiaTeclado, true);
-    var foco = fundo.querySelector('button, a'); if (foco) foco.focus();
+    var foco = fundo.querySelector('button, a');
+    /* IPHONE-20261225: guia abre no topo (titulo/passo 1 visiveis),
+       sem o foco rolar a caixa ate o botao de baixo */
+    var caixaGuia = fundo.querySelector('.tl-guia'); if (caixaGuia) caixaGuia.scrollTop = 0;
+    if (foco) { try { foco.focus({ preventScroll: true }); } catch (_) { foco.focus(); } }
     return fundo;
   }
   function mostrarLinkManual(btn, link, navegador) {
@@ -6481,32 +6509,85 @@ else iniciar();
     abrirGuia('<h2>✓ O app já está instalado</h2><p>Você já está usando o <strong>' + APP_NOME + '</strong> pela tela inicial do aparelho. Não precisa baixar de novo.</p>');
   }
   function guiaIPhone() {
+    /* IPHONE-20261225: guia visual, sem folha de compartilhamento da pagina (ver cabecalho do
+       script em ferramentas/melhorias-20261225-iphone/). Instalar no
+       iPhone/iPad e sempre pelo Compartilhar do proprio Safari. */
     if (instalado()) return guiaJaInstalado();
+    var aparelho = ehIPad ? 'iPad' : 'iPhone';
+    var arquivoLocal = location.protocol === 'file:';
+    var iconeShare = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg>';
+    var ondeShare = ehIPad
+      ? 'no <strong>topo da tela, à direita</strong>'
+      : 'na <strong>barra de baixo</strong> da tela';
+    var mockSafari =
+      '<div class="tl-safari-mock" aria-hidden="true"><span>‹ ›</span>' +
+      '<span class="tl-safari-url">Safari</span>' +
+      '<span class="tl-safari-share">' + iconeShare + '</span></div>' +
+      (ehIPad
+        ? '<div class="tl-ios-seta cima" aria-hidden="true">⬆</div>' +
+          '<p class="tl-ios-onde">O Compartilhar do Safari fica no topo da tela, à direita</p>'
+        : '<p class="tl-ios-onde">O Compartilhar do Safari fica aqui embaixo, na barra de baixo da tela</p>' +
+          '<div class="tl-ios-seta" aria-hidden="true">⬇</div>');
+    var ajuda =
+      '<div class="tl-ios-ajuda">Não achou? <strong>Role a lista para baixo.</strong> ' +
+      'Confirme que está no <strong>Safari</strong>. Não precisa de cadastro no Safari.</div>';
+    if (arquivoLocal && ehIOS) {
+      /* Arquivo baixado nao instala: o caminho e o link publicado no Safari */
+      var fundoArq = abrirGuia(
+        '<h2>Abra o link no Safari para baixar</h2>' +
+        '<p>Você abriu o <strong>arquivo baixado</strong> do ' + APP_NOME + ' — por arquivo <strong>não instala</strong> no ' + aparelho + '. ' +
+        'A instalação é pelo <strong>link publicado</strong>, aberto no <strong>Safari</strong> (o da bússola azul).</p>' +
+        '<div class="tl-passo"><span class="num">1</span><span>Toque no botão abaixo para <strong>copiar o link</strong> do app</span></div>' +
+        '<div class="tl-passo"><span class="num">2</span><span>Abra o <strong>Safari</strong> 🧭 e cole o link na barra de cima</span></div>' +
+        '<div class="tl-passo"><span class="num">3</span><span>No Safari, toque de novo em <strong>Baixar app iPhone</strong> e siga o guia</span></div>' +
+        '<p><strong>Não precisa de cadastro nem conta</strong> no Safari. É só abrir o link.</p>' +
+        '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>' +
+        '<a class="grande claro" href="' + URL_APP + '">Abrir o link publicado</a>' +
+        ajuda);
+      fundoArq.querySelector('#tlCopiarLink').addEventListener('click', function () { copiarLink(this); });
+      return;
+    }
     if (ehIOS && !ehSafariIOS) {
       var fundo = abrirGuia(
         '<h2>Abra no Safari para baixar</h2>' +
-        '<p>No iPhone, o app só instala pelo navegador <strong>Safari</strong> (o da bússola azul). ' +
-        'Você está em outro navegador ou dentro de outro aplicativo, e por aqui não instala.</p>' +
+        '<p>No ' + aparelho + ', o app só instala pelo navegador <strong>Safari</strong> (o da bússola azul). ' +
+        'Você está em outro navegador ou dentro de outro aplicativo (WhatsApp, Instagram, Chrome, Facebook…) — ' +
+        '<strong>dentro desses aplicativos a opção “Adicionar à Tela de Início” não aparece</strong>.</p>' +
         '<div class="tl-passo"><span class="num">1</span><span>Toque no botão abaixo para <strong>copiar o link</strong></span></div>' +
         '<div class="tl-passo"><span class="num">2</span><span>Abra o <strong>Safari</strong> 🧭 e cole o link na barra de cima</span></div>' +
-        '<div class="tl-passo"><span class="num">3</span><span>No Safari, toque de novo em <strong>Baixar app iPhone</strong></span></div>' +
+        '<div class="tl-passo"><span class="num">3</span><span>No Safari, toque de novo em <strong>Baixar app iPhone</strong> e siga o guia</span></div>' +
         '<p><strong>Não precisa de cadastro nem conta</strong> no Safari. É só abrir o link.</p>' +
-        '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>');
+        '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>' +
+        ajuda);
       fundo.querySelector('#tlCopiarLink').addEventListener('click', function () { copiarLink(this); });
       return;
     }
-    var fundo2 = abrirGuia(
-      '<h2>Baixar no iPhone (Safari)</h2>' +
-      '<p>É rapidinho e <strong>não precisa de cadastro nem conta</strong> no Safari:</p>' +
-      '<div class="tl-passo"><span class="num">1</span><span class="icone">⬆️</span><span>Toque em <strong>Compartilhar</strong> (o quadrado com a seta para cima, embaixo da tela)</span></div>' +
-      '<div class="tl-passo"><span class="num">2</span><span class="icone">➕</span><span>Toque em <strong>Adicionar à Tela de Início</strong></span></div>' +
-      '<div class="tl-passo"><span class="num">3</span><span class="icone">✅</span><span>Toque em <strong>Adicionar</strong> (canto de cima)</span></div>' +
-      '<p>Pronto: o ícone do <strong>' + APP_NOME + '</strong> fica na tela inicial, igual a um app.</p>' +
-      (ehIOS ? '<div class="tl-seta-safari" aria-hidden="true">⬇</div><p style="text-align:center;font-weight:700">O botão Compartilhar fica aqui embaixo, no Safari</p>'
-             : '<p>Você não está num iPhone agora: copie o link e mande para o iPhone, abrindo no <strong>Safari</strong>.</p>' +
-               '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>'));
-    var bc = fundo2.querySelector('#tlCopiarLink');
-    if (bc) bc.addEventListener('click', function () { copiarLink(this); });
+    if (ehIOS && ehSafariIOS) {
+      var fundo2 = abrirGuia(
+        '<h2>Baixar no ' + aparelho + ' (Safari)</h2>' +
+        '<p class="tl-ios-aviso">Use o botão <strong>Compartilhar do próprio Safari</strong> — é ele que tem a opção de instalar. ' +
+        'Não é um botão aqui dentro da página — e <strong>não precisa de cadastro no Safari</strong>.</p>' +
+        (ehIPad ? mockSafari : '') +
+        '<div class="tl-passo"><span class="num">1</span><span class="tl-icone-share">' + iconeShare + '</span>' +
+        '<span>Toque no <strong>Compartilhar do Safari</strong> (o quadrado com a seta para cima), ' + ondeShare + '</span></div>' +
+        '<div class="tl-passo"><span class="num">2</span><span class="icone">➕</span><span>Role a lista e toque em <strong>Adicionar à Tela de Início</strong></span></div>' +
+        '<div class="tl-passo"><span class="num">3</span><span class="icone">✅</span><span>Toque em <strong>Adicionar</strong></span></div>' +
+        '<p>Pronto: o ícone do <strong>' + APP_NOME + '</strong> fica na tela inicial, igual a um app.</p>' +
+        (ehIPad ? '' : mockSafari) +
+        ajuda +
+        '<button type="button" class="grande claro" id="tlCopiarLink">📋 Copiar link do app (para enviar a outro aparelho)</button>');
+      fundo2.querySelector('#tlCopiarLink').addEventListener('click', function () { copiarLink(this); });
+      return;
+    }
+    /* Fora do iPhone/iPad: copia o link para abrir no Safari do aparelho */
+    var fundo3 = abrirGuia(
+      '<h2>Baixar no iPhone/iPad (Safari)</h2>' +
+      '<p>Você não está num iPhone/iPad agora' + (arquivoLocal ? ' (e arquivo baixado não instala)' : '') +
+      ': copie o link, mande para o iPhone/iPad e abra no <strong>Safari</strong>. ' +
+      'Lá, toque em <strong>Baixar app iPhone</strong> e siga o guia. <strong>Não precisa de cadastro no Safari.</strong></p>' +
+      '<button type="button" class="grande" id="tlCopiarLink">📋 Copiar link do app</button>' +
+      ajuda);
+    fundo3.querySelector('#tlCopiarLink').addEventListener('click', function () { copiarLink(this); });
   }
   function guiaAndroid() {
     if (instalado()) return guiaJaInstalado();
@@ -6620,9 +6701,9 @@ else iniciar();
     document.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('#btnInstalarApp') : null;
       if (!b) return;
-      /* Safari: quem abre e o Compartilhar (rodada 24); abrir o guia
-         aqui tambem empilhava os dois (bug 24/12 noite). */
-      if (ehIOS && ehSafariIOS && !instalado()) return;
+      /* IPHONE-20261225: no iPhone/iPad abre o guia visual do
+         Compartilhar do Safari (a folha de compartilhamento da pagina
+         nao tem "Adicionar a Tela de Inicio"). */
       e.preventDefault(); e.stopPropagation();
       if (ehIOS) guiaIPhone(); else guiaAndroid();
     }, true);
@@ -7092,80 +7173,53 @@ else iniciar();
     setInterval(function () { pintarPorta(); garantirBotoesZerar(); }, 700);
     pintarPorta(); garantirBotoesZerar();
   }
-  /* ---------- 7) iPhone Safari: abrir Compartilhar direto ---------- */
-  if (PAPEL === 'cliente' || PAPEL === 'motoboy') {
-    var URL_PUBLICA = PAPEL === 'motoboy'
-      ? 'https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/motoboy/'
-      : 'https://fabioaraujofg19-spec.github.io/Tropical-Lanches.-01/';
-    var NOME_APP = PAPEL === 'motoboy' ? 'Tropical Motoboy' : 'Tropical Lanches';
-    function urlDoApp() {
-      if (location.protocol === 'https:') {
-        var caminho = location.pathname.replace(/instalar\.html$/i, '');
-        return location.origin + caminho;
-      }
-      return URL_PUBLICA;
-    }
-    function ehSafariIPhone() {
+  /* ---------- 7) iPhone/iPad: guia visual (correcao 25/12/2026) ----------
+     CAUSA do bug relatado pelo Fabio: a versao anterior abria a folha de
+     compartilhamento da pagina (Web Share API) achando que nela aparecia
+     "Adicionar a Tela de Inicio". Nao aparece — ela so compartilha
+     link/texto. A opcao de instalar so existe no botao Compartilhar do
+     PROPRIO Safari, para a pagina atual, e nenhum codigo da pagina abre
+     esse botao pelo usuario. Por isso NENHUM caminho de instalacao usa
+     a folha de compartilhamento da pagina: o botao abre o guia visual
+     (TLBaixar.iphone) apontando para o Compartilhar do Safari.
+     Vale tambem na cozinha/ADM (botao Instalar do cabecalho). */
+  (function () {
+    function ehIOSAgora() {
       var ua = navigator.userAgent || '';
-      var ios = /iphone|ipad|ipod/i.test(ua) ||
+      return /iphone|ipad|ipod/i.test(ua) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      var embutido = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger|Twitter/i.test(ua);
-      var outro = /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/i.test(ua);
-      return ios && !embutido && !outro && /Safari/i.test(ua);
     }
-    function jaInstalado() {
-      return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
-        navigator.standalone === true;
-    }
-    function fecharShare() { var f = document.getElementById('tlShareFundo'); if (f) f.remove(); }
-    function guiaShareFallback(caixa) {
-      var extra = caixa.querySelector('#tlShareExtra');
-      if (!extra) return;
-      extra.innerHTML =
-        '<p><strong>Sem problema.</strong> Faça pelo caminho normal:</p>' +
-        '<div class="tl-share-passo"><span class="tl-share-num">1</span><span>Toque em <strong>Compartilhar</strong> ⬆️ (quadrado com seta para cima, embaixo da tela)</span></div>' +
-        '<div class="tl-share-passo"><span class="tl-share-num">2</span><span>Toque em <strong>Adicionar à Tela de Início</strong> ➕</span></div>' +
-        '<div class="tl-share-passo"><span class="tl-share-num">3</span><span>Toque em <strong>Adicionar</strong> ✅ (canto de cima)</span></div>';
-    }
-    function abrirCompartilharIPhone() {
-      fecharShare();
-      var fundo = document.createElement('div');
-      fundo.id = 'tlShareFundo';
-      fundo.innerHTML =
-        '<div class="tl-share-caixa" role="dialog" aria-modal="true" aria-label="Baixar app no iPhone">' +
-        '<button type="button" class="tl-fechar-x" aria-label="Fechar"><span aria-hidden="true">✕</span></button>' +
-        '<h3>Baixar no iPhone</h3>' +
-        '<div class="tl-share-grande">Toque em Adicionar à Tela de Início → depois em Adicionar</div>' +
-        '<p>Vou abrir a tela de <strong>Compartilhar</strong> para você. ' +
-        'O iPhone pede esses dois toques seus — não instala sozinho, e <strong>não precisa de cadastro nem conta</strong>.</p>' +
-        '<div id="tlShareExtra"></div>' +
-        '<button type="button" class="tl-share-btn" id="tlShareDeNovo">Abrir Compartilhar</button>' +
-        '</div>';
-      document.body.appendChild(fundo);
-      fundo.querySelector('.tl-fechar-x').addEventListener('click', fecharShare);
-      fundo.addEventListener('click', function (e) { if (e.target === fundo) fecharShare(); });
-      var caixa = fundo.querySelector('.tl-share-caixa');
-      function tentarShare() {
-        if (!navigator.share) { guiaShareFallback(caixa); return; }
-        var promessa;
-        try {
-          promessa = navigator.share({ title: NOME_APP, url: urlDoApp() });
-        } catch (_) { guiaShareFallback(caixa); return; }
-        if (promessa && promessa.catch) {
-          promessa.catch(function () { guiaShareFallback(caixa); });
-        }
-      }
-      fundo.querySelector('#tlShareDeNovo').addEventListener('click', tentarShare);
-      tentarShare(); /* mesmo toque do botao: gesto do usuario vale */
+    function abrirGuiaIPhone() {
+      if (window.TLBaixar && window.TLBaixar.iphone) { window.TLBaixar.iphone(); return true; }
+      return false;
     }
     document.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('#tlBaixarIPhone, #btnInstalarApp') : null;
-      if (!b || !ehSafariIPhone() || jaInstalado()) return; /* fora do Safari/instalado: fluxo atual */
+      if (!b || !ehIOSAgora()) return;
+      /* Cliente/motoboy: o botao pequeno do cabecalho ja e tratado pelo
+         listener da rodada 23 (que para a propagacao). Aqui garantimos o
+         botao grande "Baixar app iPhone" e o Instalar da cozinha/ADM,
+         sem abrir dois guias. */
+      if (b.id === 'btnInstalarApp' && PAPEL !== 'admin') return;
+      if (!window.TLBaixar || !window.TLBaixar.iphone) return; /* reserva: ajuda do bloco PWA */
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      abrirCompartilharIPhone();
+      abrirGuiaIPhone();
     }, true);
-    window.__tlAbrirCompartilharIPhone = abrirCompartilharIPhone;
-  }
+    /* Cozinha/ADM no iPhone/iPad: o botao Instalar do cabecalho fica
+       visivel tambem por arquivo local (o guia explica o link publicado) */
+    if (PAPEL === 'admin' && ehIOSAgora()) {
+      var mostrarInstalar = function () {
+        var b = document.getElementById('btnInstalarApp');
+        if (b) { b.hidden = false; b.classList.remove('hidden'); }
+      };
+      mostrarInstalar();
+      setInterval(mostrarInstalar, 700);
+    }
+    window.__tlAbrirGuiaIPhone = abrirGuiaIPhone;
+    /* Compatibilidade com testes antigos: NAO abre folha de
+       compartilhamento nenhuma — abre o guia visual. */
+    window.__tlAbrirCompartilharIPhone = abrirGuiaIPhone;
+  })();
 
 })();
 </script>
