@@ -8146,25 +8146,252 @@ TropicalCore.onSync((msg) => {
 })();
 </script>
 <!-- MAPA-MOTO-20261225:fim -->
-<!-- LAYOUT-20261225:inicio upgrade visual motoboy (Operate, mesma identidade) -->
-<style id="tl-layout-20261225">
-:root{--tlx-deep:#5f2f26;--tlx-cond:"Roboto Condensed","Arial Narrow","Liberation Sans Narrow","DejaVu Sans Condensed",sans-serif}
-#loginMoto{background:linear-gradient(155deg,#5f2f26 0%,#7a3b2e 55%,#8a4234 100%)!important;position:relative;overflow:hidden}
-#loginMoto::after{content:"TROPICAL";position:absolute;left:50%;bottom:-.34em;transform:translateX(-50%);font-family:var(--tlx-cond);font-weight:800;font-size:clamp(90px,24vw,220px);line-height:1;color:transparent;-webkit-text-stroke:1.5px rgba(250,246,240,.16);pointer-events:none;white-space:nowrap}
-#loginMoto .clean-card{position:relative;z-index:2;border-radius:26px!important;box-shadow:0 24px 54px rgba(0,0,0,.32)!important}
-#loginMoto h1{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:34px!important;letter-spacing:.01em}
-#motoApp>header.clean-card{background:linear-gradient(140deg,#5f2f26,#7a3b2e)!important;color:#faf6f0;border:0!important;border-radius:24px!important;box-shadow:0 16px 38px rgba(95,47,38,.30)!important}
-#motoNome{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:21px!important;letter-spacing:.02em;color:#faf6f0}
-#motoStatusTxt{color:#bcd6b8!important;font-weight:700}
-#motoApp>header .text-\[\#8a7a6a\]{color:#f0dccf!important}
-#motoApp>header a{color:#bcd6b8!important}
-#motoApp>header .btn-outline{background:rgba(250,246,240,.12)!important;color:#faf6f0!important;border:1px solid rgba(250,246,240,.38)!important;min-height:44px}
-#kpiRota,#kpiDone,#kpiGanhos{font-family:var(--tlx-cond);font-weight:800;font-size:clamp(20px,5.6vw,30px)!important;line-height:1.05;white-space:nowrap}
-.clean-card{border-radius:20px!important}
-.btn-accent{border-radius:14px!important}
-.input-clean{border-radius:14px!important;min-height:46px}
-#motoTabs button{min-height:46px;font-weight:700}
+<!-- CLEAN-PUSH-20261225:inicio redesign clean premium + push -->
+<!-- CLEAN-PUSH-20261225:comum design clean premium + push (caixas de icone pretas, icone/letra brancos) -->
+<style id="tl-clean-20261225">
+:root{
+ --c-bg:#f7f5f1;--c-surface:#ffffff;--c-ink:#171410;--c-ink2:#2b2620;--c-muted:#5c554b;
+ --c-line:#e5ded2;--c-black:#141210;--c-accent:#9a4a3c;--c-green:#2e6b3e;--c-amber:#8a5a12;
+ --c-shadow:0 1px 2px rgba(23,20,16,.05),0 10px 28px rgba(23,20,16,.06);
+ --c-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+html{background:var(--c-bg)}
+body{background:var(--c-bg)!important;color:var(--c-ink);font-family:var(--c-font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.02em;color:var(--c-ink)}
+/* caixa de icone PRETA com icone/letra BRANCOS (regra explicita do Fabio) */
+.tl-ico{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--c-black);color:#fff!important;font-size:16px;font-weight:800;line-height:1}
+.tl-ico i{color:#fff!important}
+.tl-ico svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tl-ico-sm{width:28px;height:28px;border-radius:9px;font-size:12px}
+.tl-ico-lg{width:48px;height:48px;border-radius:14px;font-size:19px}
+.clean-card{background:var(--c-surface)!important;border:1px solid var(--c-line)!important;border-radius:20px!important;box-shadow:var(--c-shadow)!important;color:var(--c-ink)}
+.btn-accent{background:var(--c-black)!important;color:#fff!important;border:1px solid var(--c-black)!important;border-radius:999px!important;box-shadow:0 8px 20px rgba(20,18,16,.18)!important;font-weight:700}
+.btn-accent i{color:#fff!important}
+.btn-accent:hover{background:#2b2620!important}
+.btn-outline{background:var(--c-surface)!important;color:var(--c-ink)!important;border:1.5px solid var(--c-line)!important;border-radius:999px!important;font-weight:700}
+.btn-outline:hover{border-color:var(--c-black)!important}
+.btn-outline i{color:var(--c-ink)!important}
+.input-clean{background:var(--c-surface)!important;border:1.5px solid var(--c-line)!important;border-radius:14px!important;color:var(--c-ink)!important;min-height:46px}
+.input-clean:focus{border-color:var(--c-black)!important;outline:3px solid rgba(20,18,16,.14)!important;outline-offset:1px}
+:focus-visible{outline:3px solid rgba(20,18,16,.55);outline-offset:2px}
+::selection{background:var(--c-black);color:#fff}
+/* botao de avisos (push) */
+.tl-avisos{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.tl-avisos-btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 6px;border-radius:999px;border:1.5px solid var(--c-black);background:var(--c-surface);color:var(--c-ink);font-weight:800;font-size:14px;cursor:pointer}
+.tl-avisos-btn .tl-ico{width:36px;height:36px;border-radius:999px}
+.tl-avisos-btn.ativado{background:var(--c-black);color:#fff}
+.tl-avisos-btn.aguardando{border-color:var(--c-line);color:var(--c-muted)}
+.tl-avisos-btn.aguardando .tl-ico{background:#8a8175}
+.tl-avisos-nota{font-size:12.5px;color:var(--c-muted);line-height:1.45;max-width:34rem}
+.tl-avisos-off{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--c-line);background:transparent;color:var(--c-muted);font-weight:700;font-size:13px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
-<!-- LAYOUT-20261225:fim -->
+<script>
+/* ===== PUSH Tropical (25/12/2026) — integracao real, configuravel pelo ADM =====
+   Config (endereco do carteiro + chave publica VAPID + ativo) vive em
+   tl_config/notificacoes no Firestore e e editada na area Notificacoes do ADM.
+   Sem config: estado honesto "aguardando ativar o carteiro", nada finge envio.
+   Chave do dono: so localStorage do aparelho do ADM (nunca HTML/Firestore). */
+(function(){
+'use strict';
+var PAPEL=document.getElementById('loginMoto')?'motoboy':(document.getElementById('navAdm')?'adm':'cliente');
+var PROJETO='tropical-lanches-sistema';
+function apiKey(){try{return FIREBASE_CONFIG.apiKey}catch(e){return ''}}
+function fsUrl(caminho){return 'https://firestore.googleapis.com/v1/projects/'+PROJETO+'/databases/(default)/documents/'+caminho+'?key='+apiKey()}
+function decCampos(fields){var o={};Object.keys(fields||{}).forEach(function(k){var v=fields[k];
+ o[k]=('stringValue'in v)?v.stringValue:('booleanValue'in v)?v.booleanValue:('integerValue'in v)?Number(v.integerValue):('doubleValue'in v)?v.doubleValue:null});return o}
+function codCampos(doc){var f={};Object.keys(doc).forEach(function(k){var v=doc[k];
+ f[k]=typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?{doubleValue:v}:{stringValue:String(v==null?'':v)}});return f}
+var config=null,configLida=false;
+try{config=JSON.parse(localStorage.getItem('tl_push_config')||'null')}catch(e){}
+function configurado(){return !!(config&&config.carteiroUrl&&config.vapidPublic)}
+window.tlPushConfig=function(){return config};
+window.tlPushConfigurado=configurado;
+window.tlCarregarConfigPush=async function(){
+ try{var r=await fetch(fsUrl('tl_config/notificacoes'));
+  if(r.ok){var d=await r.json();config=decCampos(d.fields);localStorage.setItem('tl_push_config',JSON.stringify(config))}
+  else if(r.status===404){config=null;localStorage.removeItem('tl_push_config')}
+ }catch(e){/* offline: usa cache local */}
+ configLida=true;window.TL_CARTEIRO_URL=config&&config.carteiroUrl||'';
+ pintarBotoes();return config};
+window.tlSalvarConfigPush=async function(nova){
+ var doc={carteiroUrl:String(nova.carteiroUrl||'').trim().replace(/\/+$/,''),
+  vapidPublic:String(nova.vapidPublic||'').trim(),ativo:nova.ativo!==false,
+  atualizadoEm:new Date().toISOString()};
+ var mascara=Object.keys(doc).map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
+ var r=await fetch(fsUrl('tl_config/notificacoes')+'&'+mascara,{method:'PATCH',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:codCampos(doc)})});
+ if(!r.ok)throw new Error('Nao consegui salvar na nuvem (erro '+r.status+'). Confira a internet e tente de novo.');
+ config=doc;configLida=true;localStorage.setItem('tl_push_config',JSON.stringify(config));
+ window.TL_CARTEIRO_URL=config.carteiroUrl;pintarBotoes();return config};
+function idAparelho(){var id=localStorage.getItem('tl_token_id');
+ if(!id){id='ap'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);localStorage.setItem('tl_token_id',id)}return id}
+function identidade(){
+ try{var c=JSON.parse(localStorage.getItem('tropical_lanches_cliente_v1')||'null');
+  if(c&&(c.nome||c.telefone))return{nome:c.nome||'',telefone:c.telefone||''}}catch(e){}
+ try{var m=JSON.parse(localStorage.getItem('tropical_motoboy_sessao_v1')||'null');
+  if(m)return{nome:m.nome||'',telefone:m.telefone||m.tel||''}}catch(e){}
+ return{nome:localStorage.getItem('tl_nome')||'',telefone:localStorage.getItem('tl_telefone')||''}}
+var ehIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+var instalado=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+window.tlPushEstado=function(){
+ if(!configurado())return'aguardando-carteiro';
+ if(config.ativo===false)return'desativado-loja';
+ if(ehIOS&&!instalado)return'ios-instalar';
+ if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))return'sem-suporte';
+ if(Notification.permission==='granted'&&localStorage.getItem('tl_avisos')==='1')return'ativado';
+ return Notification.permission};
+function b64uParaBytes(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
+ var bin=atob(s),o=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)o[i]=bin.charCodeAt(i);return o}
+window.tlAtivarAvisos=async function(nome,telefone){
+ var estado=window.tlPushEstado();
+ if(estado==='aguardando-carteiro')return{ok:false,motivo:'Aguardando ativar o carteiro de notificações. Assim que a loja ativar, este botão passa a funcionar sem atualizar o app.'};
+ if(estado==='desativado-loja')return{ok:false,motivo:'Os avisos estão desativados pela loja no momento.'};
+ if(estado==='ios-instalar')return{ok:false,motivo:'No iPhone, adicione o app à Tela de Início (botão Baixar app iPhone) e abra pelo ícone para ativar os avisos.'};
+ if(estado==='sem-suporte')return{ok:false,motivo:'Este aparelho/navegador não recebe avisos. Instale o app pelo botão Baixar app e abra pelo ícone.'};
+ var permissao;
+ try{permissao=await Notification.requestPermission()}catch(e){return{ok:false,motivo:'Não consegui pedir a permissão neste aparelho.'}}
+ if(permissao!=='granted')return{ok:false,motivo:'Permissão negada. Dá para ativar depois nas configurações do celular.'};
+ var reg=await navigator.serviceWorker.ready;
+ var sub=await reg.pushManager.getSubscription();
+ if(!sub){try{sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uParaBytes(config.vapidPublic)})}
+  catch(e){return{ok:false,motivo:'A chave pública configurada no ADM não foi aceita pelo aparelho. Confira a chave VAPID na área Notificações.'}}}
+ var j=sub.toJSON(),quem=identidade();
+ var doc={endpoint:j.endpoint,p256dh:(j.keys||{}).p256dh||'',auth:(j.keys||{}).auth||'',
+  nome:nome||quem.nome||'',telefone:telefone||quem.telefone||'',papel:PAPEL,
+  plataforma:ehIOS?'iphone':(/Android/.test(navigator.userAgent)?'android':'computador'),
+  ativo:true,atualizadoEm:new Date().toISOString()};
+ var mascara=Object.keys(doc).map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
+ var r=await fetch(fsUrl('tl_tokens/'+idAparelho())+'&'+mascara,{method:'PATCH',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:codCampos(doc)})});
+ if(!r.ok)return{ok:false,motivo:'Não consegui registrar o aparelho. Tente de novo com internet.'};
+ localStorage.setItem('tl_avisos','1');pintarBotoes();
+ return{ok:true,tokenId:idAparelho()}};
+window.tlDesativarAvisos=async function(){
+ try{var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription();
+  if(sub)await sub.unsubscribe()}catch(e){}
+ try{await fetch(fsUrl('tl_tokens/'+idAparelho()),{method:'DELETE'})}catch(e){}
+ localStorage.removeItem('tl_avisos');pintarBotoes();return{ok:true}};
+/* gatilhos de status -> carteiro /evento (ele confere o status real no Firestore) */
+var enviados={};try{enviados=JSON.parse(localStorage.getItem('tl_eventos_enviados')||'{}')}catch(e){}
+window.tlAvisarStatus=function(pedidoId,tipo){
+ if(!pedidoId||!configurado()||config.ativo===false)return false;
+ var chave=String(pedidoId)+':'+tipo;if(enviados[chave])return false;
+ enviados[chave]=Date.now();
+ var chaves=Object.keys(enviados);if(chaves.length>300){chaves.sort(function(a,b){return enviados[a]-enviados[b]});
+  chaves.slice(0,chaves.length-300).forEach(function(k){delete enviados[k]})}
+ try{localStorage.setItem('tl_eventos_enviados',JSON.stringify(enviados))}catch(e){}
+ fetch(config.carteiroUrl.replace(/\/+$/,'')+'/evento',{method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({pedidoId:String(pedidoId),tipo:tipo})})
+  .then(function(r){if(!r.ok)throw new Error('carteiro '+r.status)})
+  .catch(function(){delete enviados[chave];
+   try{localStorage.setItem('tl_eventos_enviados',JSON.stringify(enviados))}catch(e){}});
+ return true};
+/* tokenId junto do pedido novo (cliente) sem tocar na regra de criacao */
+try{if(typeof TropicalCore!=='undefined'&&TropicalCore.saveDB&&!TropicalCore.__tlPushWrap){
+ var saveOriginal=TropicalCore.saveDB;
+ TropicalCore.saveDB=function(db,opts){
+  try{if(opts&&opts.tipo==='NOVO_PEDIDO'&&localStorage.getItem('tl_avisos')==='1'){
+   var p=(db.pedidos||[]).find(function(x){return String(x.id)===String(opts.pedidoId)});
+   if(p&&!p.tokenId)p.tokenId=idAparelho()}}catch(e){}
+  return saveOriginal.apply(this,arguments)};
+ TropicalCore.__tlPushWrap=true}}catch(e){}
+/* vigia de transicoes: recebido/preparo/pronto/saiu/porta/entregue/cancelado.
+   Baseline na abertura (nada antigo dispara); duplicado entre paineis e
+   barrado no carteiro (tl_eventos) e aqui (localStorage). */
+var MAPA_STATUS=[[/cancel/i,'cancelado'],[/conclu|entregue/i,'entregue'],
+ [/saiu|a caminho/i,'saiu'],[/pronto/i,'pronto'],[/prepara/i,'preparo'],[/recebido|novo/i,'recebido']];
+function tipoDoStatus(s){s=String(s||'');for(var i=0;i<MAPA_STATUS.length;i++)if(MAPA_STATUS[i][0].test(s))return MAPA_STATUS[i][1];return''}
+var baseline=null;
+function vigiar(){
+ try{if(typeof TropicalCore==='undefined')return;
+  var pedidos=TropicalCore.loadDB().pedidos||[];var atual={};
+  pedidos.forEach(function(p){atual[String(p.id)]={tipo:tipoDoStatus(p.status),porta:!!p.motoboyNaPorta}});
+  if(baseline){Object.keys(atual).forEach(function(id){
+   var antes=baseline[id],agora=atual[id];
+   if(!antes){if(agora.tipo)window.tlAvisarStatus(id,agora.tipo)}
+   else{if(agora.tipo&&agora.tipo!==antes.tipo)window.tlAvisarStatus(id,agora.tipo);
+    if(agora.porta&&!antes.porta)window.tlAvisarStatus(id,'porta')}})}
+  baseline=atual}catch(e){}}
+setInterval(vigiar,2500);setTimeout(vigiar,800);
+/* botoes [data-tl-avisos] */
+function pintarBotoes(){
+ document.querySelectorAll('[data-tl-avisos]').forEach(function(host){
+  var estado=window.tlPushEstado();
+  var rotulo=estado==='ativado'?'Avisos ativados ✓':estado==='aguardando-carteiro'?'Receber avisos em breve':'Receber avisos';
+  var nota=estado==='aguardando-carteiro'?'Aguardando ativar o carteiro de notificações — o botão acende sozinho quando a loja ativar.'
+   :estado==='desativado-loja'?'Avisos desativados pela loja no momento.'
+   :estado==='ios-instalar'?'No iPhone: instale o app na Tela de Início e abra pelo ícone para receber avisos.'
+   :estado==='sem-suporte'?'Instale o app (Baixar app) e abra pelo ícone para receber avisos mesmo com o app fechado.'
+   :estado==='denied'?'Permissão negada neste aparelho — dá para liberar nas configurações do celular.'
+   :estado==='ativado'?'Você recebe: loja abriu, status do pedido, promoções e novidades.'
+   :'Loja abriu, status do pedido, promoções e novidades — mesmo com o app fechado.';
+  host.innerHTML='<button type="button" class="tl-avisos-btn'+(estado==='ativado'?' ativado':estado==='aguardando-carteiro'?' aguardando':'')+'" data-tl-avisos-btn aria-pressed="'+(estado==='ativado')+'">'+
+   '<span class="tl-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>'+rotulo+'</button>'+
+   (estado==='ativado'?'<button type="button" class="tl-avisos-off" data-tl-avisos-off>Desativar</button>':'')+
+   '<span class="tl-avisos-nota" data-tl-avisos-nota>'+nota+'</span>';
+  var btn=host.querySelector('[data-tl-avisos-btn]');
+  btn.addEventListener('click',async function(){
+   var est=window.tlPushEstado();
+   if(est==='ios-instalar'&&window.TLBaixar&&window.TLBaixar.iphone){window.TLBaixar.iphone();return}
+   if(est==='ativado')return;
+   btn.disabled=true;
+   var r=await window.tlAtivarAvisos();btn.disabled=false;
+   if(!r.ok){var n=host.querySelector('[data-tl-avisos-nota]');if(n)n.textContent=r.motivo}
+   pintarBotoes()});
+  var off=host.querySelector('[data-tl-avisos-off]');
+  if(off)off.addEventListener('click',async function(){await window.tlDesativarAvisos()});
+ })}
+window.tlPintarBotoesAvisos=pintarBotoes;
+pintarBotoes();
+window.tlCarregarConfigPush().then(function(){
+ /* ja autorizado antes: atualiza registro (nome/telefone) sem pedir de novo */
+ if(configurado()&&config.ativo!==false&&('Notification'in window)&&
+    Notification.permission==='granted'&&localStorage.getItem('tl_avisos')==='1'&&PAPEL!=='adm'){
+  window.tlAtivarAvisos().catch(function(){})}
+ pintarBotoes()});
+setInterval(function(){window.tlCarregarConfigPush()},300000);
+})();
+</script>
+<!-- CLEAN-PUSH-20261225:fim-comum -->
+<!-- CLEAN-PUSH-20261225:motoboy Operate clean + avisos de corrida -->
+<style id="tl-clean-motoboy">
+#loginMoto{background:var(--c-bg)!important}
+#loginMoto .clean-card{border-radius:24px!important}
+#loginMoto h1{font-size:26px!important;font-weight:850;letter-spacing:-.02em}
+#motoApp>header.clean-card{background:var(--c-surface)!important;color:var(--c-ink)!important;border:1px solid var(--c-line)!important;border-radius:24px!important;box-shadow:var(--c-shadow)!important;padding:20px!important}
+#motoNome{font-size:18px!important;font-weight:850;letter-spacing:-.01em;color:var(--c-ink)!important}
+#motoStatusTxt{color:var(--c-green)!important;font-weight:750}
+#motoAvatar{background:var(--c-black)!important;color:#fff!important;border-radius:14px!important}
+#kpiRota,#kpiDone,#kpiGanhos{font-size:clamp(20px,5.6vw,28px)!important;font-weight:850;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;color:var(--c-ink)!important}
+.tl-kpi-ico{margin-bottom:10px}
+#motoTabs button{min-height:48px;font-weight:750;border-radius:999px!important}
+#motoTabs button.active,#motoTabs button[aria-selected="true"]{background:var(--c-black)!important;color:#fff!important}
+#entregasList article{background:var(--c-surface)!important;border:1px solid var(--c-line)!important;border-radius:20px!important;box-shadow:var(--c-shadow)!important}
+.tl-avisos-moto{background:var(--c-surface);border:1px solid var(--c-line);border-radius:20px;box-shadow:var(--c-shadow);padding:16px 20px}
+</style>
+<script>
+(function(){
+'use strict';
+var KPI=[['kpiRota','fa-motorcycle'],['kpiDone','fa-check'],['kpiGanhos','fa-money-bill-wave']];
+KPI.forEach(function(par){var el=document.getElementById(par[0]);if(!el)return;
+ var card=el.closest('.clean-card')||el.parentNode;
+ if(card&&!card.querySelector('.tl-kpi-ico')){
+  var s=document.createElement('span');s.className='tl-ico tl-kpi-ico';s.setAttribute('aria-hidden','true');
+  s.innerHTML='<i class="fa-solid '+par[1]+'"></i>';card.insertBefore(s,card.firstChild)}});
+/* botao de avisos: dentro do app, logo apos o cabecalho (sempre encontravel) */
+var app=document.getElementById('motoApp');
+if(app&&!app.querySelector('[data-tl-avisos]')){
+ var wrap=document.createElement('div');wrap.className='tl-avisos tl-avisos-moto';
+ wrap.setAttribute('data-tl-avisos','');
+ var header=app.querySelector('header');
+ if(header&&header.nextSibling)app.insertBefore(wrap,header.nextSibling);else app.appendChild(wrap);
+ if(window.tlPintarBotoesAvisos)window.tlPintarBotoesAvisos();
+}
+})();
+</script>
+<!-- CLEAN-PUSH-20261225:fim-motoboy -->
+<!-- CLEAN-PUSH-20261225:fim -->
 </body>
 </html>
