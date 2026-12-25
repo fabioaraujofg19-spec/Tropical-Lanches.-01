@@ -6162,11 +6162,6 @@ else iniciar();
   @keyframes tlAlertaPainel{0%,100%{box-shadow:inset 0 0 0 0 rgba(194,65,12,0)}50%{box-shadow:inset 0 0 0 6px rgba(194,65,12,.85)}}
   body.tl-alerta-ativo{animation:tlAlertaPainel 1s ease-in-out infinite}
   .tl-ativar-som{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9996;max-width:480px;margin:0 auto;min-height:56px;border-radius:16px;border:2px solid #7f1d2d;background:#f59e0b;color:#1c1005;font:900 17px system-ui,sans-serif;padding:14px;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.3)}
-  .tl-arrastar{position:relative;border-radius:999px;background:linear-gradient(90deg,#7f1d2d,#c2410c);min-height:60px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;margin-top:4px}
-  .tl-arrastar-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:800 16px system-ui,sans-serif;padding:0 64px;text-align:center;pointer-events:none}
-  .tl-arrastar-bola{position:absolute;top:4px;left:4px;width:52px;height:52px;border-radius:50%;background:#fff;color:#7f1d2d;border:0;font-size:26px;font-weight:900;cursor:grab;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:none}
-  .tl-arrastar-bola:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
-  .tl-arrastar.feito{background:#15803d}
   #tlConfete{position:fixed;inset:0;pointer-events:none;z-index:9999}
   @media (prefers-reduced-motion: reduce){
     .tl-piscando,body.tl-alerta-ativo{animation:none!important;outline:4px solid #c2410c;outline-offset:2px}
@@ -6586,34 +6581,9 @@ else iniciar();
       btnGps.setAttribute('aria-label', compartilhado ? 'Localização compartilhada' : 'Usar minha localização atual (recomendado para a entrega)');
     }, 600);
 
-    var form = document.getElementById('checkoutForm');
-    var btnSubmit = document.getElementById('btnSubmitPedido');
-    if (form && btnSubmit && !document.getElementById('tlArrastar')) {
-      var trilho = document.createElement('div');
-      trilho.className = 'tl-arrastar tl-piscando'; trilho.id = 'tlArrastar';
-      trilho.innerHTML = '<span class="tl-arrastar-txt">Arraste para finalizar o pedido ➜</span>' +
-        '<button type="button" class="tl-arrastar-bola" id="tlArrastarBola" role="slider" aria-label="Arraste para finalizar o pedido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">➜</button>';
-      btnSubmit.parentNode.insertBefore(trilho, btnSubmit);
-      var notaAcessivel = document.createElement('p');
-      notaAcessivel.style.cssText = 'font-size:12px;color:#7a6a5f;text-align:center;margin:2px 0 0';
-      notaAcessivel.textContent = 'Não consegue arrastar? Toque no botão “Finalizar Pedido” abaixo.';
-      btnSubmit.parentNode.insertBefore(notaAcessivel, btnSubmit.nextSibling);
-      var bola = trilho.querySelector('#tlArrastarBola');
-      var arrastando = false, inicioX = 0, posBola = 0, confirmadoArrastar = false;
-      function maxX() { return Math.max(0, trilho.clientWidth - bola.offsetWidth - 8); }
-      function pintarBola(x) {
-        posBola = Math.max(0, Math.min(maxX(), x));
-        bola.style.transform = 'translateX(' + posBola + 'px)';
-        bola.setAttribute('aria-valuenow', String(maxX() ? Math.round(posBola / maxX() * 100) : 0));
-      }
-      function resetarArrastar() {
-        confirmadoArrastar = false; arrastando = false;
-        trilho.classList.remove('feito'); trilho.classList.add('tl-piscando');
-        trilho.querySelector('.tl-arrastar-txt').textContent = 'Arraste para finalizar o pedido ➜';
-        bola.style.transition = reduzMovimento ? 'none' : 'transform .25s ease';
-        pintarBola(0);
-        setTimeout(function () { bola.style.transition = ''; }, 300);
-      }
+    /* Finalizar e UM botao so (24/12/2026): o controle de arrastar
+       foi removido por ser duplicado. O confete continua, disparado
+       ao confirmar pelo botao "Finalizar Pedido" (bloco FOTOS). */
       function explodirConfete() {
         var canvas = document.createElement('canvas');
         canvas.id = 'tlConfete'; canvas.width = innerWidth; canvas.height = innerHeight;
@@ -6642,70 +6612,8 @@ else iniciar();
         canvas.dataset.explodiu = '1';
         window.__tlConfeteExplodiu = (window.__tlConfeteExplodiu || 0) + 1;
       }
-      function confirmarArrastando() {
-        if (confirmadoArrastar) return; /* trava duplo envio */
-        confirmadoArrastar = true;
-        trilho.classList.add('feito'); trilho.classList.remove('tl-piscando');
-        trilho.querySelector('.tl-arrastar-txt').textContent = '✓ Confirmando seu pedido…';
-        pintarBola(maxX());
-        explodirConfete();
-        setTimeout(function () {
-          if (form.requestSubmit) form.requestSubmit(); else btnSubmit.click();
-          /* Se a validação barrar (erro na tela), o trilho volta para tentar de novo */
-          setTimeout(function () {
-            var err = document.getElementById('formErro');
-            var gaveta = document.getElementById('cartDrawer');
-            var barrado = (err && !err.classList.contains('hidden') && err.textContent.trim()) ||
-              (!btnSubmit.disabled && document.getElementById('btnSubmitTxt').textContent === 'Finalizar Pedido' && form.offsetParent !== null && gaveta && !gaveta.classList.contains('hidden'));
-            /* Barrado: volta p/ tentar de novo. Sucesso (sacola fechou):
-               reseta já, para o próximo pedido arrastar de novo. */
-            if (barrado || (gaveta && gaveta.classList.contains('hidden'))) resetarArrastar();
-          }, 1400);
-        }, reduzMovimento ? 60 : 550);
-      }
-      bola.addEventListener('pointerdown', function (e) {
-        if (confirmadoArrastar) return;
-        arrastando = true; inicioX = e.clientX - posBola;
-        bola.setPointerCapture && e.pointerId !== undefined && bola.setPointerCapture(e.pointerId);
-        e.preventDefault();
-      });
-      bola.addEventListener('pointermove', function (e) {
-        if (!arrastando) return;
-        pintarBola(e.clientX - inicioX);
-        if (maxX() && posBola >= maxX() * 0.92) { arrastando = false; confirmarArrastando(); }
-      });
-      function soltar() {
-        if (!arrastando) return;
-        arrastando = false;
-        if (maxX() && posBola >= maxX() * 0.75) confirmarArrastando(); else resetarArrastar();
-      }
-      bola.addEventListener('pointerup', soltar);
-      bola.addEventListener('pointercancel', soltar);
-      bola.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); confirmarArrastando(); }
-        else if (e.key === 'ArrowRight') { e.preventDefault(); pintarBola(posBola + maxX() * 0.25); if (posBola >= maxX() * 0.92) confirmarArrastando(); }
-        else if (e.key === 'ArrowLeft') { e.preventDefault(); pintarBola(posBola - maxX() * 0.25); }
-        else if (e.key === 'End') { e.preventDefault(); confirmarArrastando(); }
-      });
-      /* Reabrir a sacola sempre devolve o trilho pronto (2º, 3º pedido…) */
-      var abrirCarrinhoOriginal = window.abrirCarrinho;
-      if (typeof abrirCarrinhoOriginal === 'function') {
-        window.abrirCarrinho = function () {
-          var r = abrirCarrinhoOriginal.apply(this, arguments);
-          if (confirmadoArrastar || trilho.classList.contains('feito')) resetarArrastar();
-          return r;
-        };
-      }
-      var gavetaEstavaAberta = false;
-      setInterval(function () {
-        var gaveta = document.getElementById('cartDrawer');
-        var aberta = !!(gaveta && !gaveta.classList.contains('hidden'));
-        if (aberta && !gavetaEstavaAberta && (confirmadoArrastar || trilho.classList.contains('feito')))
-          resetarArrastar();
-        gavetaEstavaAberta = aberta;
-      }, 400);
-      window.TLArrastar = { resetar: resetarArrastar, confirmar: confirmarArrastando, confete: explodirConfete };
-    }
+      window.TLConfete = explodirConfete;
+      window.TLArrastar = { confete: explodirConfete };
   }
 
   /* ============ Alertas por papel (polling leve sobre a base local/sincronizada) ============ */
@@ -6798,13 +6706,6 @@ else iniciar();
   .tl-codigo-box #codigoEntregaTxt{display:block;font-size:46px!important;font-weight:900!important;
     letter-spacing:.35em!important;text-indent:.35em;color:#fff!important;line-height:1.15!important}
   .tl-codigo-box .tl-codigo-ajuda{display:block;font-size:15px;font-weight:800;color:#fff;margin-top:4px}
-  /* 5) Banner "na sua porta" (cliente) */
-  #tlNaPortaBanner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));
-    z-index:45;pointer-events:none;max-width:560px;margin:0 auto;background:#15803d;color:#fff;
-    border:3px solid #fff;border-radius:18px;padding:16px;box-shadow:0 14px 36px rgba(0,0,0,.45);
-    font:800 18px/1.4 system-ui,sans-serif;text-align:center;animation:tlPortaPisca 1s ease-in-out infinite}
-  @keyframes tlPortaPisca{0%,100%{filter:brightness(1);transform:scale(1)}50%{filter:brightness(1.25);transform:scale(1.02)}}
-  @media (prefers-reduced-motion: reduce){#tlNaPortaBanner{animation:none;outline:4px solid #f59e0b}}
   /* 5/6) Motoboy: na porta + zerar */
   .tl-btn-porta{width:100%;min-height:56px;border-radius:14px;border:3px solid #14532d;
     background:#16a34a;color:#fff;font:900 17px system-ui,sans-serif;cursor:pointer;
@@ -6965,69 +6866,8 @@ else iniciar();
       }
     } catch (_) {}
 
-    /* Banner + som/vibracao uma vez por chegada */
-    var VISTO_KEY = 'tl_na_porta_visto_v1';
-    function pedidoDoCliente() {
-      var db = dbLocal();
-      var pedidos = Array.isArray(db.pedidos) ? db.pedidos : [];
-      var ultimoId = '';
-      try {
-        var brutoUltimo = localStorage.getItem('tropical_ultimo_pedido_v1') || '';
-        try { var parsedUltimo = JSON.parse(brutoUltimo); ultimoId = String((parsedUltimo && parsedUltimo.id) || brutoUltimo); }
-        catch (_) { ultimoId = brutoUltimo; }
-      } catch (_) {}
-      var tel = '';
-      try {
-        var cli = JSON.parse(localStorage.getItem('tropical_lanches_cliente_v1') || 'null');
-        tel = String((cli && (cli.telefone || cli.tel)) || '').replace(/\D/g, '');
-      } catch (_) {}
-      var candidatos = pedidos.filter(function (p) {
-        return p && p.motoboyNaPorta && !encerrado(p);
-      });
-      var meu = candidatos.find(function (p) { return ultimoId && String(p.id) === ultimoId; });
-      if (!meu && tel) meu = candidatos.find(function (p) {
-        return String(p.telefone || p.clienteTelefone || p.tel || '').replace(/\D/g, '').slice(-11) === tel.slice(-11);
-      });
-      return meu || null;
-    }
-    function tocarAlertaPorta() {
-      try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (_) {}
-      try {
-        var AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        var ctx = tocarAlertaPorta._ctx || (tocarAlertaPorta._ctx = new AC());
-        if (ctx.state === 'suspended') ctx.resume();
-        [880, 1174, 880, 1174].forEach(function (f, i) {
-          var o = ctx.createOscillator(), g = ctx.createGain();
-          o.type = 'sine'; o.frequency.value = f;
-          g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.32);
-          g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + i * 0.32 + 0.03);
-          g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.32 + 0.3);
-          o.connect(g); g.connect(ctx.destination);
-          o.start(ctx.currentTime + i * 0.32); o.stop(ctx.currentTime + i * 0.32 + 0.32);
-        });
-      } catch (_) {}
-    }
-    setInterval(function () {
-      destacarCodigo();
-      var p = pedidoDoCliente();
-      var banner = document.getElementById('tlNaPortaBanner');
-      if (!p) { if (banner) banner.remove(); return; }
-      if (!banner) {
-        banner = document.createElement('div');
-        banner.id = 'tlNaPortaBanner';
-        banner.setAttribute('role', 'alert');
-        banner.textContent = 'O seu pedido está na sua porta. Ao receber seu pedido, forneça o código do pedido.';
-        document.body.appendChild(banner);
-      }
-      var chave = String(p.id) + ':' + String(p.motoboyNaPortaEm || '1');
-      var visto = '';
-      try { visto = localStorage.getItem(VISTO_KEY) || ''; } catch (_) {}
-      if (visto !== chave) {
-        try { localStorage.setItem(VISTO_KEY, chave); } catch (_) {}
-        tocarAlertaPorta();
-      }
-    }, 800);
+    /* Aviso "na sua porta": notificacao estilo celular no bloco
+       FOTOS-20261224 (banner antigo removido a pedido do Fabio). */
   }
 
   /* ---------- Motoboy: "Estou na sua porta" + ZERAR ---------- */
@@ -7307,7 +7147,7 @@ else iniciar();
   #cartItens{min-height:0!important}
   #checkoutForm{flex:1 1 auto;overflow-y:auto!important;min-height:0!important;-webkit-overflow-scrolling:touch;
     padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
-  #btnSubmitPedido,#tlArrastar{position:sticky;bottom:0}
+  #btnSubmitPedido{position:sticky;bottom:0}
   /* 4) Sacola vazia */
   #tlSacolaVazia{text-align:center;padding:28px 12px;color:var(--tl-suave)}
   #tlSacolaVazia p{font-size:16px;font-weight:800;color:var(--tl-texto);margin:0 0 6px}
@@ -7630,5 +7470,341 @@ else iniciar();
 })();
 </script>
 <!-- CORRECAO-FINAL-20261224:fim -->
+<!-- FOTOS-20261224:inicio (finalizar 1 botao + notificacao na porta estilo celular) -->
+<style>
+  /* ===== Finalizar Pedido: UM botao grande, destaque piscando (24/12/2026) =====
+     O controle "Arraste para finalizar" foi removido a pedido do Fabio:
+     era duplicado deste botao. Clean bordô/laranja, sem cara de IA. */
+  #btnSubmitPedido{
+    position:relative;overflow:hidden;width:100%;min-height:64px;
+    border-radius:18px;border:2px solid #641624;
+    background:linear-gradient(135deg,#7f1d2d 0%,#9a2436 55%,#c2410c 130%);
+    color:#fff;font:900 19px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;
+    letter-spacing:.01em;padding:16px 20px;cursor:pointer;
+    box-shadow:0 12px 28px rgba(127,29,45,.38),inset 0 1px 0 rgba(255,255,255,.28);
+    transition:transform .16s ease,box-shadow .2s ease,filter .2s ease,background .25s ease;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  }
+  #btnSubmitPedido:not(:disabled){animation:tlFinalizarPisca 1.15s ease-in-out infinite}
+  @keyframes tlFinalizarPisca{
+    0%,100%{box-shadow:0 12px 28px rgba(127,29,45,.38),0 0 0 0 rgba(194,65,12,0);filter:brightness(1)}
+    50%{box-shadow:0 14px 34px rgba(127,29,45,.48),0 0 0 7px rgba(194,65,12,.42);filter:brightness(1.14)}
+  }
+  #btnSubmitPedido:not(:disabled):hover{filter:brightness(1.08)}
+  #btnSubmitPedido:not(:disabled):active{transform:scale(.98)}
+  #btnSubmitPedido:focus-visible{outline:4px solid #f59e0b;outline-offset:3px}
+  #btnSubmitPedido:disabled{cursor:default;animation:none}
+  #btnSubmitPedido[data-estado="enviando"]{filter:saturate(.75) brightness(.96)}
+  #btnSubmitPedido.btn-confirmed{
+    background:linear-gradient(135deg,#15803d,#16a34a)!important;border-color:#14532d!important;
+    box-shadow:0 12px 28px rgba(21,128,61,.42)!important;animation:none!important;color:#fff!important;
+  }
+  #btnSubmitPedido #btnSubmitTxt{position:relative;z-index:1}
+  #btnSubmitPedido #btnProgBar{
+    position:absolute;left:0;bottom:0;height:5px;background:#f59e0b;
+    transition:width .35s ease;z-index:1;
+  }
+  .tl-somente-leitor{
+    position:absolute!important;width:1px!important;height:1px!important;padding:0!important;
+    margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;
+    white-space:nowrap!important;border:0!important;
+  }
+
+  /* ===== Notificacao "motoboy na sua porta" estilo celular (24/12/2026) =====
+     Popup fixo no topo, entra deslizando de cima, some sozinho; o rastreio
+     mantem o estado e o codigo em destaque. Substitui o banner antigo. */
+  #tlNotificacaoPorta{
+    position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));
+    z-index:9990;max-width:520px;margin:0 auto;box-sizing:border-box;
+    display:flex;gap:12px;align-items:flex-start;text-align:left;cursor:pointer;
+    background:rgba(255,255,255,.97);color:#2a1a12;
+    border:1px solid rgba(127,29,45,.22);border-radius:22px;padding:14px 14px 14px 12px;
+    box-shadow:0 18px 44px rgba(42,16,20,.34),0 2px 8px rgba(42,16,20,.18);
+    font:400 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
+    animation:tlNotifEntra .45s cubic-bezier(.22,1.15,.36,1) both;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #tlNotificacaoPorta.saindo{animation:tlNotifSai .35s ease-in both}
+  @keyframes tlNotifEntra{from{transform:translateY(-130%);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes tlNotifSai{from{transform:translateY(0);opacity:1}to{transform:translateY(-130%);opacity:0}}
+  #tlNotificacaoPorta:focus-visible{outline:4px solid #f59e0b;outline-offset:2px}
+  #tlNotificacaoPorta .tl-notif-logo{
+    flex:0 0 48px;width:48px;height:48px;border-radius:14px;object-fit:contain;
+    background:#fff8f1;border:1px solid rgba(127,29,45,.16);
+  }
+  #tlNotificacaoPorta .tl-notif-logo-fallback{
+    flex:0 0 48px;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;
+    background:#7f1d2d;color:#fff;font-size:26px;
+  }
+  #tlNotificacaoPorta .tl-notif-corpo{flex:1 1 auto;min-width:0}
+  #tlNotificacaoPorta .tl-notif-topo{
+    display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  }
+  #tlNotificacaoPorta .tl-notif-titulo{font-weight:900;font-size:15px;color:#7f1d2d}
+  #tlNotificacaoPorta .tl-notif-agora{font-size:12px;font-weight:700;color:#7a6a5f;flex:0 0 auto}
+  #tlNotificacaoPorta .tl-notif-msg{margin-top:2px;font-weight:650;color:#2a1a12}
+  #tlNotificacaoPorta .tl-notif-toque{margin-top:4px;font-size:12.5px;font-weight:800;color:#c2410c}
+  #tlNotificacaoPorta .tl-notif-fechar{
+    flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:999px;
+    border:1px solid rgba(127,29,45,.25);background:#fff8f1;color:#7f1d2d;
+    font-size:19px;font-weight:900;line-height:1;cursor:pointer;padding:0;
+  }
+  #tlNotificacaoPorta .tl-notif-fechar:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+  /* Codigo em destaque enquanto o motoboy esta na porta */
+  .tl-codigo-box.tl-codigo-na-porta{
+    outline:5px solid #16a34a;outline-offset:3px;
+    animation:tlCodigoPorta 1.15s ease-in-out infinite;
+  }
+  @keyframes tlCodigoPorta{
+    0%,100%{box-shadow:0 10px 26px rgba(127,29,45,.35),0 0 0 0 rgba(22,163,74,0)}
+    50%{box-shadow:0 10px 26px rgba(127,29,45,.35),0 0 0 9px rgba(22,163,74,.45)}
+  }
+  @media (prefers-reduced-motion: reduce){
+    #btnSubmitPedido{transition:none}
+    #btnSubmitPedido:not(:disabled){animation:none;outline:4px solid rgba(194,65,12,.75);outline-offset:2px}
+    #btnSubmitPedido.btn-confirmed{outline:none}
+    #tlNotificacaoPorta,#tlNotificacaoPorta.saindo{animation:none}
+    .tl-codigo-box.tl-codigo-na-porta{animation:none}
+  }
+</style>
+<script>
+/* Fotos 24/12/2026 (cliente): finalizar com 1 botao + notificacao na porta.
+   Sempre online, sem login ADM; pagamento so no Delivery; codigo so o
+   motoboy entrega. Dado externo entra sempre por textContent. */
+(function () {
+  'use strict';
+  var reduzMovimento = !!(window.matchMedia &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ---------- Finalizar Pedido: estados + confete ao confirmar ---------- */
+  var btn = document.getElementById('btnSubmitPedido');
+  var txt = document.getElementById('btnSubmitTxt');
+  var erroForm = document.getElementById('formErro');
+  if (erroForm) { erroForm.setAttribute('role', 'alert'); erroForm.setAttribute('aria-live', 'assertive'); }
+  if (btn && txt) {
+    var vivo = document.createElement('span');
+    vivo.className = 'tl-somente-leitor';
+    vivo.setAttribute('role', 'status');
+    vivo.setAttribute('aria-live', 'polite');
+    btn.parentNode.insertBefore(vivo, btn.nextSibling);
+    var confeteNestePedido = false;
+    function pintarEstado() {
+      var t = (txt.textContent || '').trim();
+      var estado = 'pronto';
+      if (/enviando/i.test(t)) estado = 'enviando';
+      else if (/confirmado/i.test(t)) estado = 'enviado';
+      if (btn.getAttribute('data-estado') !== estado) btn.setAttribute('data-estado', estado);
+      btn.setAttribute('aria-busy', estado === 'enviando' ? 'true' : 'false');
+      if (estado === 'enviando') vivo.textContent = 'Enviando seu pedido…';
+      else if (estado === 'enviado') {
+        vivo.textContent = 'Pedido confirmado e enviado para a loja.';
+        if (!confeteNestePedido) {
+          confeteNestePedido = true;
+          try { if (typeof window.TLConfete === 'function') window.TLConfete(); } catch (_) {}
+        }
+      } else { vivo.textContent = ''; confeteNestePedido = false; }
+    }
+    pintarEstado();
+    try {
+      new MutationObserver(pintarEstado).observe(txt,
+        { childList: true, characterData: true, subtree: true });
+    } catch (_) { setInterval(pintarEstado, 400); }
+  }
+
+  /* ---------- Notificacao "na sua porta" estilo celular ---------- */
+  var VISTO_KEY = 'tl_na_porta_visto_v1';
+  var MSG_PORTA = 'O seu pedido está na sua porta. Ao receber seu pedido, forneça o código do pedido.';
+  var DURACAO_MS = 8000;
+  var chaveMostrada = '';
+  var timerSumir = null;
+
+  function dbLocal() {
+    try { return JSON.parse(localStorage.getItem('tropical_lanches_db_v1') || '{}'); }
+    catch (_) { return {}; }
+  }
+  function encerrado(p) {
+    return /conclu|entregue|cancel/i.test(String((p && p.status) || ''));
+  }
+  function pedidoNaPorta() {
+    var db = dbLocal();
+    var pedidos = Array.isArray(db.pedidos) ? db.pedidos : [];
+    var ultimoId = '';
+    try {
+      var bruto = localStorage.getItem('tropical_ultimo_pedido_v1') || '';
+      try { var parsed = JSON.parse(bruto); ultimoId = String((parsed && parsed.id) || bruto); }
+      catch (_) { ultimoId = bruto; }
+    } catch (_) {}
+    var tel = '';
+    try {
+      var cli = JSON.parse(localStorage.getItem('tropical_lanches_cliente_v1') || 'null');
+      tel = String((cli && (cli.telefone || cli.tel)) || '').replace(/\D/g, '');
+    } catch (_) {}
+    var candidatos = pedidos.filter(function (p) { return p && p.motoboyNaPorta && !encerrado(p); });
+    var meu = candidatos.find(function (p) { return ultimoId && String(p.id) === ultimoId; });
+    if (!meu && tel) meu = candidatos.find(function (p) {
+      return String(p.telefone || p.clienteTelefone || p.tel || '')
+        .replace(/\D/g, '').slice(-11) === tel.slice(-11);
+    });
+    return meu || null;
+  }
+
+  var ctxAudio = null;
+  function tocarSomPorta() {
+    /* Retorna Promise<boolean>: false = autoplay bloqueado (sem travar nada). */
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return Promise.resolve(false);
+      if (!ctxAudio) ctxAudio = new AC();
+      var tocar = function () {
+        if (ctxAudio.state !== 'running') return false;
+        [880, 1174, 880, 1174].forEach(function (f, i) {
+          var o = ctxAudio.createOscillator(), g = ctxAudio.createGain();
+          o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, ctxAudio.currentTime + i * 0.32);
+          g.gain.exponentialRampToValueAtTime(0.35, ctxAudio.currentTime + i * 0.32 + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, ctxAudio.currentTime + i * 0.32 + 0.3);
+          o.connect(g); g.connect(ctxAudio.destination);
+          o.start(ctxAudio.currentTime + i * 0.32);
+          o.stop(ctxAudio.currentTime + i * 0.32 + 0.32);
+        });
+        return true;
+      };
+      if (ctxAudio.state === 'suspended' && ctxAudio.resume) {
+        return ctxAudio.resume().then(tocar).catch(function () { return false; });
+      }
+      return Promise.resolve(tocar());
+    } catch (_) { return Promise.resolve(false); }
+  }
+  function vibrarPorta() {
+    try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (_) {}
+  }
+  function alertarChegada() {
+    vibrarPorta();
+    tocarSomPorta().then(function (tocou) {
+      if (tocou) return;
+      /* Autoplay bloqueado: toca no primeiro toque/tecla, se ainda for recente.
+         Nada trava: a notificacao e o rastreio seguem normais sem som. */
+      var ate = Date.now() + 60000;
+      var destravar = function () {
+        document.removeEventListener('pointerdown', destravar, true);
+        document.removeEventListener('keydown', destravar, true);
+        if (Date.now() <= ate) { vibrarPorta(); tocarSomPorta(); }
+      };
+      document.addEventListener('pointerdown', destravar, true);
+      document.addEventListener('keydown', destravar, true);
+    });
+  }
+
+  function destacarCodigoNaPorta(ligado) {
+    var cod = document.getElementById('codigoEntregaTxt');
+    var caixa = cod && cod.closest ? cod.closest('.tl-codigo-box') : null;
+    if (caixa) caixa.classList.toggle('tl-codigo-na-porta', !!ligado);
+    return caixa;
+  }
+  function rolarAteCodigo() {
+    var alvo = destacarCodigoNaPorta(true) ||
+      document.getElementById('codigoEntregaTxt') ||
+      document.getElementById('rastreio');
+    if (alvo && alvo.scrollIntoView) {
+      alvo.scrollIntoView({ behavior: reduzMovimento ? 'auto' : 'smooth', block: 'center' });
+    }
+  }
+  function fecharNotificacao() {
+    var el = document.getElementById('tlNotificacaoPorta');
+    if (timerSumir) { clearTimeout(timerSumir); timerSumir = null; }
+    if (!el) return;
+    if (reduzMovimento) { el.remove(); return; }
+    el.classList.add('saindo');
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 380);
+  }
+  function mostrarNotificacao() {
+    fecharNotificacao();
+    var el = document.createElement('div');
+    el.id = 'tlNotificacaoPorta';
+    el.setAttribute('role', 'alert');
+    el.setAttribute('aria-live', 'assertive');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-label', 'Tropical Lanches. ' + MSG_PORTA +
+      ' Toque para ver o código do pedido.');
+
+    var logoAtual = document.getElementById('logoTropical');
+    if (logoAtual && logoAtual.src) {
+      var img = document.createElement('img');
+      img.className = 'tl-notif-logo';
+      img.src = logoAtual.src;
+      img.alt = 'Logo Tropical Lanches';
+      el.appendChild(img);
+    } else {
+      var reserva = document.createElement('span');
+      reserva.className = 'tl-notif-logo-fallback';
+      reserva.setAttribute('aria-hidden', 'true');
+      reserva.textContent = '🛵';
+      el.appendChild(reserva);
+    }
+
+    var corpo = document.createElement('div');
+    corpo.className = 'tl-notif-corpo';
+    var topo = document.createElement('div');
+    topo.className = 'tl-notif-topo';
+    var titulo = document.createElement('span');
+    titulo.className = 'tl-notif-titulo';
+    titulo.textContent = 'Tropical Lanches';
+    var agora = document.createElement('span');
+    agora.className = 'tl-notif-agora';
+    agora.textContent = 'agora';
+    topo.appendChild(titulo); topo.appendChild(agora);
+    var msg = document.createElement('div');
+    msg.className = 'tl-notif-msg';
+    msg.textContent = MSG_PORTA;
+    var toque = document.createElement('div');
+    toque.className = 'tl-notif-toque';
+    toque.textContent = 'Toque para ver o código do pedido';
+    corpo.appendChild(topo); corpo.appendChild(msg); corpo.appendChild(toque);
+    el.appendChild(corpo);
+
+    var fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.className = 'tl-notif-fechar';
+    fechar.setAttribute('aria-label', 'Fechar notificação');
+    fechar.textContent = '✕';
+    fechar.addEventListener('click', function (e) {
+      e.stopPropagation(); fecharNotificacao();
+    });
+    el.appendChild(fechar);
+
+    el.addEventListener('click', function () {
+      fecharNotificacao(); rolarAteCodigo();
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault(); fecharNotificacao(); rolarAteCodigo();
+      } else if (e.key === 'Escape') { e.preventDefault(); fecharNotificacao(); }
+    });
+    document.body.appendChild(el);
+    timerSumir = setTimeout(fecharNotificacao, DURACAO_MS);
+  }
+
+  setInterval(function () {
+    var p = pedidoNaPorta();
+    if (!p) {
+      destacarCodigoNaPorta(false);
+      if (document.getElementById('tlNotificacaoPorta')) fecharNotificacao();
+      chaveMostrada = '';
+      return;
+    }
+    destacarCodigoNaPorta(true);
+    var chave = String(p.id) + ':' + String(p.motoboyNaPortaEm || '1');
+    if (chave === chaveMostrada) return;
+    chaveMostrada = chave;
+    var visto = '';
+    try { visto = localStorage.getItem(VISTO_KEY) || ''; } catch (_) {}
+    if (visto === chave) return; /* ja avisado: recarregar nao repete popup/som */
+    try { localStorage.setItem(VISTO_KEY, chave); } catch (_) {}
+    mostrarNotificacao();
+    alertarChegada();
+  }, 800);
+})();
+</script>
+<!-- FOTOS-20261224:fim -->
 </body>
 </html>
