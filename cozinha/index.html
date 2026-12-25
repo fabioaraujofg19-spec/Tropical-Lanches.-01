@@ -10839,5 +10839,31 @@ window.TropicalFirebase = (() => {
 })();
 </script>
 <!-- PORTA-20261224:fim -->
+<!-- LAYOUT-20261225:inicio upgrade visual ADM/cozinha (Operate, mesma identidade) -->
+<style id="tl-layout-20261225">
+:root{--tlx-deep:#5f2f26;--tlx-cond:"Roboto Condensed","Arial Narrow","Liberation Sans Narrow","DejaVu Sans Condensed",sans-serif}
+#loginScreen{background:linear-gradient(155deg,#5f2f26 0%,#7a3b2e 55%,#8a4234 100%)!important;position:relative;overflow:hidden}
+#loginScreen::after{content:"TROPICAL";position:absolute;left:50%;bottom:-.34em;transform:translateX(-50%);font-family:var(--tlx-cond);font-weight:800;font-size:clamp(90px,24vw,220px);line-height:1;color:transparent;-webkit-text-stroke:1.5px rgba(250,246,240,.16);pointer-events:none;white-space:nowrap}
+#loginScreen .clean-card{position:relative;z-index:2;border-radius:26px!important;box-shadow:0 24px 54px rgba(0,0,0,.32)!important}
+#loginScreen h1{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:32px!important;letter-spacing:.01em}
+#navAdm{background:linear-gradient(180deg,#4a2f24,#5f2f26)!important}
+#navAdm .tl-logo-adm{border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.30)}
+#navAdm span.font-bold{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:19px!important;letter-spacing:.02em;color:#faf6f0}
+#navAdm .nav-btn{min-height:46px;border-radius:14px!important;font-size:13.5px!important;font-weight:700;color:#f0dccf!important}
+#navAdm .nav-btn.active{background:#9a4a3c!important;color:#ffffff!important}
+#navAdm .nav-btn:not(.active):hover,#navAdm .nav-btn:not(.active):focus-visible{background:rgba(250,246,240,.16)!important;color:#ffffff!important}
+#tituloSecao{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:clamp(30px,6vw,42px)!important;line-height:1;color:#3b2a20}
+main h2,main h3{letter-spacing:.005em}
+.clean-card{border-radius:20px!important}
+#kpis .clean-card{border-top:4px solid #c07a3e!important}
+#kpis .clean-card:nth-child(2){border-top-color:#4f7a57!important}
+#kpis .clean-card:nth-child(3){border-top-color:#9a4a3c!important}
+#kpis .clean-card:nth-child(4){border-top-color:#557070!important}
+.btn-accent{border-radius:14px!important}
+.input-clean{border-radius:14px!important;min-height:46px}
+.badge-novo,#kdsCount{font-family:var(--tlx-cond);font-size:13px!important}
+@media(prefers-reduced-motion:reduce){#loginScreen::after{transform:translateX(-50%)}}
+</style>
+<!-- LAYOUT-20261225:fim -->
 </body>
 </html>
