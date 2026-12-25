@@ -3,7 +3,7 @@
    com fallback para o shell em cache offline; estáticos do próprio domínio
    stale-while-revalidate; Firebase/OSM/externos nunca são cacheados aqui
    (pedidos e fila continuam no app, sem interferência). */
-const VERSAO = 'tl-cliente-pwa-v24-20261225';
+const VERSAO = 'tl-cliente-pwa-v25-20261225';
 const CACHE_SHELL = VERSAO + '-shell';
 const CACHE_RUNTIME = VERSAO + '-runtime';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
@@ -106,4 +106,20 @@ self.addEventListener('notificationclick', (e) => {
     }
     if (self.clients.openWindow) await self.clients.openWindow(destino);
   })());
+});
+
+/* Push do carteiro (25/12/2026): aviso mesmo com o app fechado.
+   Toque abre/foca o painel no destino (rastreio/cardapio). */
+self.addEventListener('push', (e) => {
+  let d = { titulo: 'Tropical Lanches 🌴', corpo: 'Você tem um aviso novo.', url: './', tag: 'tropical' };
+  try { if (e.data) d = { ...d, ...e.data.json() }; } catch (_) { /* mantem padrao */ }
+  e.waitUntil(self.registration.showNotification(d.titulo, {
+    body: d.corpo,
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png',
+    tag: d.tag || 'tropical',
+    renotify: true,
+    vibrate: [200, 100, 200],
+    data: { url: d.url || './', pedidoId: d.pedidoId || '' }
+  }));
 });
