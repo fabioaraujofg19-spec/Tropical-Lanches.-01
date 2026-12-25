@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tropical Motoboy</title>
   <!-- PWA-TROPICAL:inicio (manifest/service worker vivem ao lado do painel quando hospedado em https) -->
-  <meta name="theme-color" content="#faf6f0" />
+  <meta name="theme-color" content="#fff1e6" />
   <link rel="manifest" href="manifest.webmanifest" />
   <script>/* arquivo avulso (nome próprio/file:) não tem manifest ao lado: remove p/ não gerar 404 */
   if (!/(^|\/)(index\.html)?$/.test(location.pathname)) {
@@ -8393,5 +8393,98 @@ if(app&&!app.querySelector('[data-tl-avisos]')){
 </script>
 <!-- CLEAN-PUSH-20261225:fim-motoboy -->
 <!-- CLEAN-PUSH-20261225:fim -->
+<!-- FOODDASH-20261225:inicio layout pessego/laranja + consentimentos -->
+<!-- FOODDASH-20261225:comum paleta pessego/laranja (estilo aprendido da referencia, sem copiar marca/textos/fotos) -->
+<style id="tl-fooddash-20261225">
+:root{
+ --fd-bg:#fff1e6;--fd-bg2:#ffe9d9;--fd-surface:#ffffff;--fd-ink:#1c130c;--fd-ink2:#33241a;
+ --fd-muted:#5f4a3a;--fd-line:#f2dbc6;--fd-laranja:#ff7a1a;--fd-laranja-forte:#b34a00;
+ --fd-laranja-texto:#a84300;--fd-marrom:#7a3a12;--fd-verde:#2e6b3e;--fd-erro:#b3261e;
+ --fd-sombra:0 1px 2px rgba(122,58,18,.05),0 12px 30px rgba(122,58,18,.08);
+ /* remapeia os tokens do clean/paleta: funcoes intactas, so a cor muda */
+ --c-bg:#fff1e6;--c-surface:#ffffff;--c-ink:#1c130c;--c-ink2:#33241a;--c-muted:#5f4a3a;
+ --c-line:#f2dbc6;--c-black:#1c130c;--c-accent:#b34a00;--c-green:#2e6b3e;--c-amber:#8a5a12;
+ --c-shadow:0 1px 2px rgba(122,58,18,.05),0 12px 30px rgba(122,58,18,.08);
+ --tl-bg:#fff1e6;--tl-fundo:#fff1e6;--tl-surface:#ffffff;--tl-surface-muted:#ffe9d9;
+ --tl-text:#1c130c;--tl-texto:#1c130c;--tl-muted:#5f4a3a;--tl-suave:#5f4a3a;
+ --tl-border:#f2dbc6;--tl-border-strong:#e8c39c;--tl-primary:#b34a00;--tl-bordo:#b34a00;
+ --tl-primary-hover:#a84300;--tl-primary-pressed:#8f3a00;--tl-primary-soft:#ffe9d9;
+ --tl-accent:#ff7a1a;--tl-laranja:#ff7a1a;--tl-accent-soft:#ffe9d9;
+ --tl-ok:#2e6b3e;--tl-success:#2e6b3e;--tl-success-soft:#e3eee2;
+ --tl-error:#b3261e;--tl-error-soft:#fbe9e7;--tl-info:#5f4a3a;--tl-info-soft:#ffe9d9;
+}
+html{background:var(--fd-bg)}
+body{background:var(--fd-bg)!important;color:var(--fd-ink)}
+::selection{background:var(--fd-laranja);color:var(--fd-ink)}
+:focus-visible{outline:3px solid var(--fd-laranja-texto);outline-offset:2px}
+/* caixa de icone laranja vivo + icone espresso (contraste 7,0:1) */
+.tl-ico{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+.tl-ico i{color:var(--fd-ink)!important}
+.tl-ico svg{stroke:var(--fd-ink)}
+.clean-card{background:var(--fd-surface)!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important;color:var(--fd-ink)}
+/* acao primaria: pill laranja vivo + texto espresso (AA); branco so no laranja forte */
+.btn-accent{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border:1px solid var(--fd-laranja)!important;box-shadow:0 10px 24px rgba(255,122,26,.35)!important}
+.btn-accent i{color:var(--fd-ink)!important}
+.btn-accent:hover{background:#ff8a38!important}
+.btn-outline{background:var(--fd-surface)!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja-forte)!important}
+.btn-outline:hover{border-color:var(--fd-laranja-texto)!important;background:var(--fd-bg)!important}
+.btn-outline i{color:var(--fd-laranja-texto)!important}
+.input-clean{background:var(--fd-surface)!important;border-color:var(--fd-line)!important;color:var(--fd-ink)!important}
+.input-clean:focus{border-color:var(--fd-laranja-forte)!important;outline:3px solid rgba(255,122,26,.35)!important}
+input,select,textarea{accent-color:var(--fd-laranja-forte)}
+/* cores antigas em classes utilitarias (arbitrary values) -> paleta nova */
+[class*="text-[#9a4a3c]"]{color:var(--fd-laranja-texto)!important}
+[class*="bg-[#9a4a3c]"]{background-color:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+[class*="border-[#9a4a3c]"]{border-color:var(--fd-line)!important}
+[class*="text-[#a86434]"]{color:var(--fd-laranja-texto)!important}
+[class*="bg-[#a86434]"]{background-color:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+[class*="border-[#a86434]"]{border-color:#e8c39c!important}
+[class*="text-[#716154]"]{color:var(--fd-muted)!important}
+[class*="bg-[#fdfaf5]"],[class*="bg-[#faf6f0]"],[class*="bg-[#f7ede1]"]{background-color:var(--fd-bg)!important}
+[class*="bg-[#44362c]"]{background-color:var(--fd-surface)!important}
+[class*="text-[#96631c]"]{color:#8a5a12!important}
+[class*="border-[#c9932f]"]{border-color:#d9a441!important}
+.opcao-pill[aria-pressed="true"]{background:var(--fd-laranja)!important;border-color:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+/* avisos (push) na paleta nova, funcao intacta */
+.tl-avisos-btn{border-color:var(--fd-laranja-forte);background:var(--fd-surface);color:var(--fd-ink)}
+.tl-avisos-btn.ativado{background:var(--fd-laranja);color:var(--fd-ink);border-color:var(--fd-laranja)}
+.tl-avisos-btn.ativado .tl-ico{background:#fff!important}
+.tl-avisos-btn.aguardando{border-color:var(--fd-line);color:var(--fd-muted)}
+.tl-avisos-btn.aguardando .tl-ico{background:#e8c39c!important}
+.tl-avisos-nota{color:var(--fd-muted)}
+.tl-avisos-off{border-color:var(--fd-line);color:var(--fd-muted)}
+/* baixar app + ativar som na paleta nova */
+#tlBaixarAndroid{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja)!important}
+#tlBaixarIPhone{background:#fff!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja-forte)!important}
+#tlAtivarSom{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja-forte)!important;box-shadow:0 12px 26px rgba(255,122,26,.45)!important}
+/* selo de conexao / status: semantica preservada, legivel no pessego */
+#firebaseStatus{background:var(--fd-surface)!important;color:var(--fd-ink)!important;border:1px solid var(--fd-line)!important;box-shadow:var(--fd-sombra)}
+#toast{background:var(--fd-ink)!important;color:#fff1e6!important}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+<!-- FOODDASH-20261225:motoboy Operate pessego/laranja legivel (funcoes/regras intactas) -->
+<style id="tl-fooddash-motoboy">
+body{background:var(--fd-bg)!important;color:var(--fd-ink)}
+#loginMoto{background:var(--fd-bg)!important}
+#loginMoto .clean-card{background:#fff!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important}
+#loginMoto h1{color:var(--fd-ink)!important}
+#motoApp>header.clean-card{background:#fff!important;color:var(--fd-ink)!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important}
+#motoNome{color:var(--fd-ink)!important}
+#motoStatusTxt{color:var(--fd-verde)!important}
+#motoAvatar{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+#kpiRota,#kpiDone,#kpiGanhos{color:var(--fd-ink)!important}
+#motoTabs button{color:var(--fd-ink2)!important;background:#fff!important;border:1.5px solid var(--fd-line)!important;font-weight:750}
+#motoTabs button.active,#motoTabs button[aria-selected="true"]{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border-color:var(--fd-laranja)!important}
+#motoTabs button.active::after{background:var(--fd-ink)!important}
+#motoTabs button .badge-ativas{background:var(--fd-laranja-forte)!important;color:#fff!important}
+#entregasList article{background:#fff!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important;color:var(--fd-ink)}
+.tl-avisos-moto{background:#fff;border-color:var(--fd-line);box-shadow:var(--fd-sombra)}
+input,select,textarea{background:#fff!important;border-color:var(--fd-line)!important;color:var(--fd-ink)!important}
+input:focus,select:focus,textarea:focus{border-color:var(--fd-laranja-forte)!important;outline:3px solid rgba(255,122,26,.35)!important}
+.text-emerald-700,.text-green-700{color:var(--fd-verde)!important}
+.text-red-600,.text-red-700{color:var(--fd-erro)!important}
+</style>
+<!-- FOODDASH-20261225:fim-motoboy -->
+<!-- FOODDASH-20261225:fim -->
 </body>
 </html>

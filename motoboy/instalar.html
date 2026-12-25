@@ -4,42 +4,42 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Baixar Tropical Motoboy</title>
-<meta name="theme-color" content="#9a4a3c" />
+<meta name="theme-color" content="#fff1e6" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Tropical Motoboy" />
 <style>
-  *{box-sizing:border-box} body{margin:0;font:400 18px/1.55 system-ui,sans-serif;background:#faf6f0;color:#3b2a20}
+  *{box-sizing:border-box} body{margin:0;font:400 18px/1.55 system-ui,sans-serif;background:#fff1e6;color:#1c130c}
   main{max-width:520px;margin:0 auto;padding:24px 16px 48px}
   img.logo{width:120px;height:120px;border-radius:28px;display:block;margin:8px auto}
-  h1{text-align:center;color:#9a4a3c;font-size:30px;margin:8px 0 4px}
+  h1{text-align:center;color:#b34a00;font-size:30px;margin:8px 0 4px}
   p.sub{text-align:center;margin:0 0 20px}
   .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:16px;
-       border:2px solid #9a4a3c;background:#9a4a3c;color:#fff;font:800 20px system-ui,sans-serif;
+       border:2px solid #b34a00;background:#b34a00;color:#fff;font:800 20px system-ui,sans-serif;
        padding:16px;cursor:pointer;text-decoration:none;margin:12px 0}
-  .btn.iphone{background:#fff;color:#9a4a3c}
-  .btn:focus-visible{outline:3px solid #a86434;outline-offset:2px}
+  .btn.iphone{background:#fff;color:#b34a00}
+  .btn:focus-visible{outline:3px solid #ff7a1a;outline-offset:2px}
   .passo{display:flex;gap:12px;align-items:center;background:#fff;border:2px solid rgba(154,74,60,.18);
          border-radius:16px;padding:14px;margin:10px 0;font-weight:700}
-  .num{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:#9a4a3c;color:#fff;
+  .num{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:#b34a00;color:#fff;
        display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900}
-  .seta{text-align:center;font-size:44px;color:#a86434;font-weight:900;line-height:1}
+  .seta{text-align:center;font-size:44px;color:#ff7a1a;font-weight:900;line-height:1}
   [hidden]{display:none!important}
-  .grande-guia{font-size:24px;font-weight:900;line-height:1.35;background:#faf1e6;border:3px solid #c07a3e;
+  .grande-guia{font-size:24px;font-weight:900;line-height:1.35;background:#fff1e6;border:3px solid #ff7a1a;
        border-radius:16px;padding:16px;text-align:center}
-  .link-manual{display:block;width:100%;min-height:52px;border:2px solid #9a4a3c;border-radius:12px;
-       padding:12px;font:700 15px system-ui,sans-serif;color:#3b2a20;background:#fff;margin-top:8px}
+  .link-manual{display:block;width:100%;min-height:52px;border:2px solid #b34a00;border-radius:12px;
+       padding:12px;font:700 15px system-ui,sans-serif;color:#1c130c;background:#fff;margin-top:8px}
   /* IPHONE-20261225: guia visual do Compartilhar do Safari */
-  .aviso{background:#faf1e6;border:2px solid rgba(168,100,52,.45);border-radius:14px;padding:12px 14px;font-weight:700}
-  .ajuda{background:#f3ece3;border:2px solid #d8c7b4;border-radius:14px;padding:12px 14px;font-weight:700;margin-top:12px}
-  .onde{text-align:center;font-size:20px;font-weight:900;color:#9a4a3c;margin:8px 0 2px}
-  .seta-ios{text-align:center;font-size:52px;line-height:1;color:#a86434;font-weight:900;margin:2px 0}
-  .safari-mock{display:flex;align-items:center;gap:10px;background:#f3ece3;border:2px solid #d8c7b4;border-radius:999px;padding:8px 14px;margin:12px 0 4px;font-weight:800;color:#716154}
+  .aviso{background:#fff1e6;border:2px solid rgba(168,100,52,.45);border-radius:14px;padding:12px 14px;font-weight:700}
+  .ajuda{background:#ffe9d9;border:2px solid #f2dbc6;border-radius:14px;padding:12px 14px;font-weight:700;margin-top:12px}
+  .onde{text-align:center;font-size:20px;font-weight:900;color:#b34a00;margin:8px 0 2px}
+  .seta-ios{text-align:center;font-size:52px;line-height:1;color:#ff7a1a;font-weight:900;margin:2px 0}
+  .safari-mock{display:flex;align-items:center;gap:10px;background:#ffe9d9;border:2px solid #f2dbc6;border-radius:999px;padding:8px 14px;margin:12px 0 4px;font-weight:800;color:#5f4a3a}
   .safari-mock .safari-url{flex:1;text-align:center;background:#fffefb;border-radius:999px;padding:6px 10px;font-size:14px}
-  .safari-mock .safari-share{flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:#9a4a3c;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px rgba(168,100,52,.35)}
-  .passo .icone-share{flex:0 0 auto;width:52px;height:52px;border-radius:14px;background:#9a4a3c;color:#fff;display:flex;align-items:center;justify-content:center}
+  .safari-mock .safari-share{flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:#b34a00;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px rgba(168,100,52,.35)}
+  .passo .icone-share{flex:0 0 auto;width:52px;height:52px;border-radius:14px;background:#b34a00;color:#fff;display:flex;align-items:center;justify-content:center}
   @media (prefers-reduced-motion: no-preference){
     .seta-ios{animation:setaIos 1s ease-in-out infinite}
     @keyframes setaIos{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
@@ -48,10 +48,10 @@
   }
   /* X-GUIA-20261225: X fixo (sticky) no topo do guia, sempre visivel */
   #guia .guia-x{position:sticky;top:8px;width:48px;height:48px;min-width:48px;min-height:48px;
-       border-radius:999px;background:#9a4a3c;color:#fff;border:3px solid #fff;
-       box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 2px #9a4a3c;display:grid;place-items:center;
+       border-radius:999px;background:#b34a00;color:#fff;border:3px solid #fff;
+       box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 2px #b34a00;display:grid;place-items:center;
        cursor:pointer;font-size:26px;font-weight:900;line-height:1;z-index:5;margin:0 0 16px auto;padding:0}
-  #guia .guia-x:focus-visible{outline:3px solid #a86434;outline-offset:2px}
+  #guia .guia-x:focus-visible{outline:3px solid #ff7a1a;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -59,7 +59,7 @@
   <img class="logo" src="icons/icon-512.png" alt="Ícone do Tropical Motoboy" />
   <h1>Baixar Tropical Motoboy</h1>
   <p class="sub">App só do motoboy: corridas, rota, GPS e faturamento.<br /><strong>Sem cadastro e sem conta.</strong></p>
-  <p id="jaInstalado" hidden style="text-align:center;font-weight:800;color:#4f7a57">✓ App já instalado neste aparelho.</p>
+  <p id="jaInstalado" hidden style="text-align:center;font-weight:800;color:#2e6b3e">✓ App já instalado neste aparelho.</p>
   <button type="button" class="btn" id="btnAndroid">⬇ Baixar app Android</button>
   <button type="button" class="btn iphone" id="btnIPhone">⬇ Baixar app iPhone</button>
   <section id="guia" aria-live="polite"></section>
