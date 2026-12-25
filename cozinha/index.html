@@ -3610,6 +3610,18 @@ h1,h2,h3{letter-spacing:-.015em}
             <input id="prodPreco" type="text" inputmode="decimal" autocomplete="off" required placeholder="Preço (R$) ex.: 12,90" class="input-clean px-3.5 py-2.5 text-sm" />
           </div>
           <textarea id="prodDesc" rows="2" placeholder="Descrição / ingredientes" class="input-clean w-full px-3.5 py-2.5 text-sm"></textarea>
+          <div id="prodMeiaInteiraBox" class="hidden clean-card p-4 space-y-3" style="border:1.5px dashed #e8c39c">
+            <strong class="text-sm">Prato executivo — MEIA / INTEIRA</strong>
+            <p class="text-xs" style="color:#5f4a3a">O cliente escolhe MEIA ou INTEIRA ao montar. Edite os dois preços aqui; salvando, eles sincronizam para o cardápio do cliente.</p>
+            <div class="grid sm:grid-cols-2 gap-3">
+              <label class="text-xs font-bold">Preço da MEIA (R$)
+                <input id="prodPrecoMeia" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 15,00" class="input-clean w-full px-3.5 py-2.5 text-sm mt-1" style="min-height:44px" />
+              </label>
+              <label class="text-xs font-bold">Preço da INTEIRA (R$)
+                <input id="prodPrecoInteira" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30,00" class="input-clean w-full px-3.5 py-2.5 text-sm mt-1" style="min-height:44px" />
+              </label>
+            </div>
+          </div>
           <div class="grid sm:grid-cols-2 gap-3 items-center">
             <label class="btn-elastic btn-outline px-4 py-2.5 text-xs w-full cursor-pointer">
               <i class="fa-solid fa-camera text-amber-400"></i>
@@ -3944,7 +3956,7 @@ const TropicalCore = (() => {
   const CARDAPIO_VERSAO_EM = 1797950400000;
   const DEFAULT_CATEGORIAS = ['Pratos Executivos', 'Porções', 'Sanduíches', 'Pizzas', 'Bebidas', 'Sucos e Cremes'];
   const DEFAULT_PRODUTOS = [
-    {"id": 5, "nome": "Jantinha Tropical", "desc": "Prato executivo: arroz, feijão, purê ou batata, tomate e alface. Montável do seu jeito: feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango. Sem acréscimo.", "categoria": "Pratos Executivos", "preco": 30, "ativo": true, "img": "", "_syncEm": 1797950400000, "montavel": true, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Ovo frito", "preco": 2}, {"nome": "Arroz ou feijão", "preco": 10}, {"nome": "Frango ou bife bovino", "preco": 7}, {"nome": "Batata frita ou purê", "preco": 5}, {"nome": "Salada", "preco": 5}]}]},
+    {"id": 5, "nome": "Jantinha Tropical", "desc": "Prato executivo: arroz, feijão, purê ou batata, tomate e alface. Montável do seu jeito: feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango. Sem acréscimo.", "categoria": "Pratos Executivos", "preco": 30, "precoMeia": 15, "meiaInteira": true, "ativo": true, "img": "", "_syncEm": 1797950400000, "montavel": true, "grupos": [{"grupo": "Adicionais", "obrigatorio": false, "multiplo": true, "opcoes": [{"nome": "Ovo frito", "preco": 2}, {"nome": "Arroz ou feijão", "preco": 10}, {"nome": "Frango ou bife bovino", "preco": 7}, {"nome": "Batata frita ou purê", "preco": 5}, {"nome": "Salada", "preco": 5}]}]},
     {"id": 101, "nome": "Contra Filé na Chapa", "desc": "Arroz, tropeiro, batata, vinagrete.", "categoria": "Porções", "preco": 100, "ativo": true, "img": "", "_syncEm": 1797950400000},
     {"id": 102, "nome": "Caranha Frita", "desc": "", "categoria": "Porções", "preco": 55, "ativo": true, "img": "", "_syncEm": 1797950400000},
     {"id": 103, "nome": "Frango Frito", "desc": "", "categoria": "Porções", "preco": 45, "ativo": true, "img": "", "_syncEm": 1797950400000},
@@ -7191,12 +7203,57 @@ window.TropicalFirebase = (() => {
       document.getElementById('prodFile').value = '';
       pintarPreviewProduto();
     });
+    /* Prato executivo MEIA/INTEIRA (25/12/2026): caixa de preços só
+       p/ item montável/jantinha, categoria Pratos Executivos ou item
+       já marcado meiaInteira. Meia sem campo salvo = metade da inteira. */
+    function ehProdutoMeiaInteiraAdm(p, nome, categoria) {
+      if (p && (p.meiaInteira === true || p.montavel === true)) return true;
+      const n = String(nome != null ? nome : (p && p.nome) || '').toLowerCase();
+      const c = String(categoria != null ? categoria : (p && p.categoria) || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      return /jantinha/.test(n) || c === 'pratos executivos';
+    }
+    function precoMeiaAdm(p) {
+      const m = num(p && p.precoMeia);
+      if (Number.isFinite(m) && m > 0) return m;
+      const base = num(p && p.preco);
+      return Number.isFinite(base) ? Math.round(base * 50) / 100 : NaN;
+    }
+    function atualizarBoxMeiaInteira(p) {
+      const box = document.getElementById('prodMeiaInteiraBox');
+      if (!box) return false;
+      const nome = document.getElementById('prodNome').value;
+      const categoria = document.getElementById('prodCat').value;
+      const mostrar = ehProdutoMeiaInteiraAdm(p, nome, categoria);
+      box.classList.toggle('hidden', !mostrar);
+      if (mostrar) {
+        const meiaEl = document.getElementById('prodPrecoMeia');
+        const inteiraEl = document.getElementById('prodPrecoInteira');
+        if (p) {
+          inteiraEl.value = num(p.preco);
+          meiaEl.value = precoMeiaAdm(p);
+        } else {
+          if (!inteiraEl.value && document.getElementById('prodPreco').value)
+            inteiraEl.value = document.getElementById('prodPreco').value;
+          const inteira = num(inteiraEl.value);
+          if (!meiaEl.value && Number.isFinite(inteira) && inteira > 0)
+            meiaEl.value = Math.round(inteira * 50) / 100;
+        }
+      }
+      return mostrar;
+    }
+    ['prodNome', 'prodCat', 'prodPreco'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => atualizarBoxMeiaInteira(null));
+    });
     window.resetProdForm = () => {
       document.getElementById('prodForm').reset();
       document.getElementById('prodId').value = '';
       uploadedImgData = ''; fotoAtualProduto = ''; fotoProdutoRemovida = false;
       document.getElementById('prodFormTitle').textContent = 'Adicionar Item ao Cardápio';
       document.getElementById('btnCancelEdit').classList.add('hidden');
+      const boxMeia = document.getElementById('prodMeiaInteiraBox');
+      if (boxMeia) boxMeia.classList.add('hidden');
       const wrap = document.getElementById('prodPreviewWrap');
       wrap.classList.add('hidden'); wrap.classList.remove('flex');
       document.getElementById('prodPreview').removeAttribute('src');
@@ -7217,6 +7274,7 @@ window.TropicalFirebase = (() => {
       fotoProdutoRemovida = false;
       document.getElementById('prodFile').value = '';
       pintarPreviewProduto();
+      atualizarBoxMeiaInteira(p);
       document.getElementById('prodFormTitle').textContent = 'Editar Item do Cardápio';
       document.getElementById('btnCancelEdit').classList.remove('hidden');
       document.getElementById('prodNome').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -7226,7 +7284,25 @@ window.TropicalFirebase = (() => {
       e.preventDefault();
       const nome = document.getElementById('prodNome').value.trim();
       let categoria = document.getElementById('prodCat').value.trim();
-      const precoRaw = document.getElementById('prodPreco').value.trim();
+      const idRawPre = document.getElementById('prodId').value;
+      const existentePre = idRawPre
+        ? TropicalCore.loadDB().produtos.find((p) => String(p.id) === String(idRawPre)) : null;
+      const ehMeiaInteiraItem = ehProdutoMeiaInteiraAdm(existentePre, nome, categoria);
+      let precoRaw = document.getElementById('prodPreco').value.trim();
+      let precoMeiaItem = null;
+      if (ehMeiaInteiraItem) {
+        const meiaRaw = document.getElementById('prodPrecoMeia').value.trim();
+        const inteiraRaw = document.getElementById('prodPrecoInteira').value.trim();
+        const meia = num(meiaRaw), inteira = num(inteiraRaw);
+        const formatoOk = (v) => /^-?\d{1,3}(\.\d{3})*(,\d{1,2})?$|^-?\d+([.,]\d{1,2})?$/.test(v);
+        if (!formatoOk(meiaRaw) || !formatoOk(inteiraRaw) ||
+            !(meia > 0) || !(inteira > 0) || meia > inteira || inteira > 100000) {
+          window.alert('Prato executivo: informe o preço da MEIA e da INTEIRA (maiores que zero, meia até o valor da inteira).');
+          return;
+        }
+        precoRaw = inteiraRaw;
+        precoMeiaItem = Math.round(meia * 100) / 100;
+      }
       const preco = num(precoRaw);
       const precoValido = /^-?\d{1,3}(\.\d{3})*(,\d{1,2})?$|^-?\d+([.,]\d{1,2})?$/.test(precoRaw);
       if (!nome || !categoria || precoRaw === '' || !precoValido || preco < 0 || preco > 100000) {
@@ -7246,7 +7322,8 @@ window.TropicalFirebase = (() => {
         nome, categoria, preco,
         desc: document.getElementById('prodDesc').value.trim(),
         img: imgSegura(uploadedImgData) || (fotoInvalida ? '' : imgSegura(imgUrl)) || (fotoProdutoRemovida ? '' : imgSegura(fotoAtualProduto)) || '',
-        ativo: document.getElementById('prodAtivo').checked
+        ativo: document.getElementById('prodAtivo').checked,
+        ...(ehMeiaInteiraItem ? { precoMeia: precoMeiaItem, meiaInteira: true } : {})
       };
       const duplicado = db.produtos.find((p) => String(p.id) !== String(idRaw)
         && String(p.nome || '').trim().toLowerCase() === nome.toLowerCase()
@@ -7962,6 +8039,8 @@ window.TropicalFirebase = (() => {
         L.push(linha);
         (Array.isArray(p.itens) ? p.itens : []).forEach(i => {
           addValor(`${qtdItem(i)}x ${i.nome || 'Item'}`, TropicalCore.fmtBRL(precoItem(i) * qtdItem(i)));
+          if (i.tamanho && !String(i.nome || '').toUpperCase().includes(String(i.tamanho).toUpperCase()))
+            add('Tamanho: ' + String(i.tamanho).toUpperCase(), '   ');
           if (obsItem(i)) add(obsItem(i), '   ');
         });
         L.push(linha);
@@ -8338,7 +8417,7 @@ window.TropicalFirebase = (() => {
           <div class="min-w-0 flex-1">
             <div class="font-semibold text-sm truncate">${esc(p.nome)}</div>
             <div class="text-xs text-[#8a7a6a] truncate">${esc(p.categoria || '')}</div>
-            <div class="flex items-center gap-2 mt-0.5"><span class="text-xs text-amber-400 font-bold">${esc(TropicalCore.fmtBRL(num(p.preco)))}</span><span class="text-[10px] px-1.5 py-0.5 rounded-full ${p.ativo !== false ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/10 text-[#8a7a6a]'}">${p.ativo !== false ? 'Visível' : 'Oculto'}</span></div>
+            <div class="flex items-center gap-2 mt-0.5"><span class="text-xs text-amber-400 font-bold">${ehProdutoMeiaInteiraAdm(p) ? `MEIA ${esc(TropicalCore.fmtBRL(precoMeiaAdm(p)))} · INTEIRA ${esc(TropicalCore.fmtBRL(num(p.preco)))}` : esc(TropicalCore.fmtBRL(num(p.preco)))}</span><span class="text-[10px] px-1.5 py-0.5 rounded-full ${p.ativo !== false ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/10 text-[#8a7a6a]'}">${p.ativo !== false ? 'Visível' : 'Oculto'}</span></div>
           </div>
           <div class="flex flex-col gap-1.5 shrink-0">
             <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold ${p.ativo !== false ? 'text-emerald-400' : 'text-[#8a7a6a]'}">
@@ -11375,5 +11454,105 @@ label{color:var(--fd-ink2)}
 </style>
 <!-- FOODDASH-20261225:fim-adm -->
 <!-- FOODDASH-20261225:fim -->
+<!-- MSE-20261225:inicio menu contido + switches OFF/ON + executivo meia/inteira -->
+<!-- MSE-20261225:comum switches vermelho OFF / verde ON (25/12/2026) -->
+<style id="tl-mse-switches">
+/* ===== Switches: desligado VERMELHO "✕ OFF", ligado VERDE "✓ ON" =====
+   Branco sobre #b3261e = 6,54:1 e sobre #1e7a34 = 5,40:1 (AA).
+   Alvo >= 44px. Corrige o fundo branco que o Food Dash punha em todo
+   input (input{background:#fff!important}) e apagava o switch. */
+input.toggle-check{appearance:none!important;-webkit-appearance:none!important;
+ width:76px!important;height:44px!important;min-width:76px;min-height:44px;
+ border-radius:999px;background:#b3261e!important;border:2px solid #7f1d1d!important;
+ position:relative;cursor:pointer;flex:none;margin:0;padding:0!important;
+ box-shadow:inset 0 2px 6px rgba(0,0,0,.35);transition:background .25s,border-color .25s}
+input.toggle-check::before{content:"OFF";position:absolute;right:10px;top:50%;
+ transform:translateY(-50%);color:#fff;font-size:11px;font-weight:900;letter-spacing:.03em;pointer-events:none}
+input.toggle-check::after{content:"✕";position:absolute;top:3px;left:3px;width:34px;height:34px;
+ border-radius:50%;background:#fff;color:#b3261e;font-size:16px;font-weight:900;
+ display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:left .25s}
+input.toggle-check:checked{background:#1e7a34!important;border-color:#14532d!important}
+input.toggle-check:checked::before{content:"ON";right:auto;left:11px}
+input.toggle-check:checked::after{content:"✓";left:35px;color:#1e7a34}
+input.toggle-check:focus-visible{outline:3px solid #a84300;outline-offset:2px}
+input.toggle-check:disabled{opacity:.55;cursor:not-allowed}
+label:has(>input.toggle-check){min-height:44px}
+/* Visível/Oculto do cardápio (ADM): NÃO vermelho, SIM verde */
+.switch-visivel{width:92px!important;height:44px!important;min-width:92px;min-height:44px;
+ border-radius:999px;background:#b3261e!important;border:2px solid #7f1d1d!important;
+ position:relative;cursor:pointer;flex:none;padding:0;transition:background .25s,border-color .25s}
+.switch-visivel::after{content:"✕";position:absolute;top:3px;left:3px;width:34px;height:34px;
+ border-radius:50%;background:#fff;color:#b3261e;font-size:16px;font-weight:900;
+ display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:left .25s}
+.switch-visivel.on{background:#1e7a34!important;border-color:#14532d!important}
+.switch-visivel.on::after{content:"✓";left:51px;color:#1e7a34}
+.switch-visivel .sv-txt{position:absolute;top:50%;transform:translateY(-50%);
+ font-size:11px;font-weight:900;letter-spacing:.03em;color:#fff!important;pointer-events:none}
+.switch-visivel .sv-sim{left:9px;opacity:0;transition:opacity .2s}
+.switch-visivel .sv-sim::before{content:"✓ "}
+.switch-visivel .sv-nao{right:8px;opacity:1;transition:opacity .2s}
+.switch-visivel .sv-nao::before{content:"✕ "}
+.switch-visivel.on .sv-sim{opacity:1}
+.switch-visivel.on .sv-nao{opacity:0}
+.switch-visivel:focus-visible{outline:3px solid #a84300;outline-offset:2px}
+/* LED crítico (motoboy ativo no ADM, online/offline no motoboy) */
+.switch-led{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-height:44px;min-width:92px;padding:8px 14px;border-radius:999px;cursor:pointer;
+ background:#b3261e!important;border:2px solid #7f1d1d!important;color:#fff!important;
+ font-size:12px;font-weight:900;letter-spacing:.04em;box-shadow:0 3px 0 #7f1d1d}
+.switch-led::before{content:"✕";font-weight:900}
+.switch-led.on{background:#1e7a34!important;border-color:#14532d!important;box-shadow:0 3px 0 #14532d}
+.switch-led.on::before{content:"✓"}
+.switch-led .led{width:10px;height:10px;border-radius:50%;background:#fff!important;
+ box-shadow:0 0 0 2px rgba(255,255,255,.45);flex:none}
+.switch-led:focus-visible{outline:3px solid #a84300;outline-offset:2px}
+/* Sim/Não deslizando (troco no cliente): Não vermelho, Sim verde */
+.toggle-simnao{border:2px solid #e8c39c!important;background:#fff!important;min-height:50px}
+.toggle-simnao .toggle-gota{background:#b3261e!important}
+.toggle-simnao.sim .toggle-gota{background:#1e7a34!important}
+.toggle-simnao button{min-height:44px;font-weight:850}
+.toggle-simnao button[aria-checked="true"]{color:#fff!important}
+.toggle-simnao button[data-troco="nao"][aria-checked="true"]::before{content:"✕ "}
+.toggle-simnao button[data-troco="sim"][aria-checked="true"]::before{content:"✓ "}
+/* Checkboxes de configuração/consentimento: caixa 44px, ✕ vermelho /
+   ✓ verde, estado legível sem depender só da cor */
+input[type="checkbox"]:not(.toggle-check){appearance:none!important;-webkit-appearance:none!important;
+ width:44px!important;height:44px!important;min-width:44px;min-height:44px;flex:none;
+ border-radius:12px;background:#b3261e!important;border:3px solid #7f1d1d!important;
+ position:relative;cursor:pointer;margin:0;padding:0!important;vertical-align:middle}
+input[type="checkbox"]:not(.toggle-check)::before{content:"✕";position:absolute;inset:0;
+ display:grid;place-items:center;color:#fff;font-size:20px;font-weight:900;pointer-events:none}
+input[type="checkbox"]:not(.toggle-check):checked{background:#1e7a34!important;border-color:#14532d!important}
+input[type="checkbox"]:not(.toggle-check):checked::before{content:"✓";color:#fff}
+input[type="checkbox"]:not(.toggle-check):focus-visible{outline:3px solid #a84300;outline-offset:2px}
+input[type="checkbox"]:not(.toggle-check):disabled{opacity:.55;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){
+ input.toggle-check::after,.switch-visivel::after{transition:none}}
+</style>
+<script>
+/* aria-checked sempre igual ao estado real dos switches (inclusive
+   quando o valor é posto por código, sem evento change). */
+(function(){
+'use strict';
+function sincronizarSwitches(){
+ document.querySelectorAll('input.toggle-check[role="switch"]').forEach(function(el){
+  var v=el.checked?'true':'false';
+  if(el.getAttribute('aria-checked')!==v)el.setAttribute('aria-checked',v);
+ });
+ /* Avisos ativados (ADM) e Fechado do dia viram switch de verdade */
+ document.querySelectorAll('#tlCfgAtivo,input[id^="empSem"][id$="Fechado"]').forEach(function(el){
+  if(el.getAttribute('role')!=='switch')el.setAttribute('role','switch');
+  var v=el.checked?'true':'false';
+  if(el.getAttribute('aria-checked')!==v)el.setAttribute('aria-checked',v);
+ });
+}
+document.addEventListener('change',function(e){
+ if(e.target&&e.target.matches&&e.target.matches('input[type="checkbox"]'))sincronizarSwitches();
+},true);
+sincronizarSwitches();
+setInterval(sincronizarSwitches,900);
+})();
+</script>
+<!-- MSE-20261225:fim -->
 </body>
 </html>
