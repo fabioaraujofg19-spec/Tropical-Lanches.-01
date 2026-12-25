@@ -3,7 +3,7 @@
    com fallback para o shell em cache offline; estáticos do próprio domínio
    stale-while-revalidate; Firebase/OSM/externos nunca são cacheados aqui
    (pedidos e fila continuam no app, sem interferência). */
-const VERSAO = 'tl-cliente-pwa-v17-20261224';
+const VERSAO = 'tl-cliente-pwa-v18-20261224';
 const CACHE_SHELL = VERSAO + '-shell';
 const CACHE_RUNTIME = VERSAO + '-runtime';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
@@ -87,4 +87,23 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => hit);
     return hit || rede;
   }));
+});
+
+/* Notificacao "na sua porta" (24/12/2026): tocar foca a aba do app e pede
+   para rolar ate o codigo; sem aba aberta, abre o rastreio. */
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const dados = e.notification.data || {};
+  const destino = dados.url || new URL('./#rastreio', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const abas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const aba of abas) {
+      if (aba.url.startsWith(self.registration.scope) && 'focus' in aba) {
+        await aba.focus();
+        try { aba.postMessage({ tipo: 'TL_ABRIR_RASTREIO', pedidoId: dados.pedidoId || '' }); } catch (_) {}
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(destino);
+  })());
 });

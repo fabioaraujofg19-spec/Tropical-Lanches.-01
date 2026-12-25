@@ -169,7 +169,7 @@
       '<div class="passo"><span class="num">2</span><span>Toque em <strong>Instalar app</strong> (ou Adicionar à tela inicial)</span></div>' +
       '<div class="passo"><span class="num">3</span><span>Confirme em <strong>Instalar</strong></span></div>' +
       '<p>Não apareceu? Baixe o APK oficial da loja:</p>' +
-      '<a class="btn" href="' + encodeURIComponent(APK) + '" download>⬇ Baixar o APK do ' + NOME + '</a>';
+      '<a class="btn" href="' + ((location.protocol === 'https:' && location.hostname === 'fabioaraujofg19-spec.github.io') ? '' : URL_APP) + encodeURIComponent(APK) + '" download>⬇ Baixar o APK do ' + NOME + '</a>';
     guia.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:')
