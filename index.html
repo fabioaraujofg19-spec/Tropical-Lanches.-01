@@ -8941,5 +8941,274 @@ else iniciar();
 })();
 </script>
 <!-- MAPA-20261225:fim -->
+<!-- LAYOUT-20261225:inicio upgrade visual cliente (hero argila, destaques, editorial) -->
+<style id="tl-layout-20261225">
+:root{--tlx-deep:#5f2f26;--tlx-deep2:#7a3b2e;--tlx-creme:#faf6f0;--tlx-areia:#f3e7d7;--tlx-cond:"Roboto Condensed","Arial Narrow","Liberation Sans Narrow","DejaVu Sans Condensed",sans-serif}
+main{padding-top:1.1rem!important}
+#empNomeHdr{font-family:var(--tlx-cond);font-size:14px;letter-spacing:0;text-transform:uppercase}
+@media(min-width:640px){#empNomeHdr{font-size:19px}}
+.tlx-hero{position:relative;overflow:hidden;border-radius:28px;background:linear-gradient(150deg,var(--tlx-deep) 0%,var(--tlx-deep2) 58%,#8a4234 100%);color:var(--tlx-creme);padding:22px 20px 18px;box-shadow:0 18px 44px rgba(95,47,38,.28)}
+.tlx-hero::before{content:"";position:absolute;inset:auto -70px -120px auto;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(243,231,215,.20),transparent 65%)}
+.tlx-ghost{position:absolute;left:-6px;bottom:-.32em;font-family:var(--tlx-cond);font-weight:800;font-size:clamp(84px,22vw,190px);line-height:1;letter-spacing:.01em;color:transparent;-webkit-text-stroke:1.5px rgba(250,246,240,.16);pointer-events:none;white-space:nowrap}
+.tlx-hero-grid{position:relative;z-index:2;display:grid;gap:16px}
+@media(min-width:820px){.tlx-hero{padding:40px 42px 34px}.tlx-hero-grid{grid-template-columns:1.05fr .95fr;align-items:center;gap:34px}}
+.tlx-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--tlx-areia)}
+.tlx-eyebrow .tlx-mesa{background:var(--tlx-areia);color:var(--tlx-deep);border-radius:999px;padding:4px 10px;letter-spacing:.08em}
+.tlx-title{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;line-height:.9;letter-spacing:.005em;font-size:clamp(48px,13.6vw,118px);margin:10px 0 4px}
+.tlx-title .tlx-l2{color:#eec27f;display:block}
+.tlx-hero #empSlogan{color:var(--tlx-creme)!important;font-size:17px!important;font-weight:600;line-height:1.35;max-width:30rem}
+.tlx-hero #empSlogan span{color:#eec27f!important}
+.tlx-hero-sub{color:#f0dccf;font-size:14px;line-height:1.5;max-width:30rem;margin-top:6px}
+.tlx-cta-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.tlx-cta-main{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 26px;border-radius:999px;background:var(--tlx-creme);color:var(--tlx-deep)!important;font-weight:800;font-size:16px;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.tlx-cta-montar{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 22px;border-radius:999px;background:transparent;color:var(--tlx-creme)!important;font-weight:700;font-size:15px;border:2px solid rgba(250,246,240,.55);cursor:pointer}
+.tlx-cta-montar:active,.tlx-cta-main:active{transform:scale(.98)}
+.tlx-hero .tlx-sec-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.tlx-hero .tlx-sec-row a,.tlx-hero .tlx-sec-row button{background:rgba(250,246,240,.12)!important;color:var(--tlx-creme)!important;border:1px solid rgba(250,246,240,.35)!important;min-height:44px}
+.tlx-hero .tlx-sec-row i{color:#eec27f!important}
+.tlx-selos{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tlx-selo{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--tlx-creme);background:rgba(250,246,240,.13);border:1px solid rgba(250,246,240,.28);border-radius:999px;padding:7px 12px}
+.tlx-selo i{color:#bcd6b8}
+.tlx-hero-meta{position:relative;z-index:2;margin-top:18px;padding-top:14px;border-top:1px solid rgba(250,246,240,.22);display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:#f0dccf}
+.tlx-hero-meta #empHorario{color:#f0dccf!important;font-size:12.5px!important}
+.tlx-hero-meta #seloLoja{color:var(--tlx-creme)!important;font-size:12.5px!important}
+.tlx-photo-wrap{position:relative}
+.tlx-photo{width:100%;height:212px;object-fit:cover;border-radius:160px 160px 26px 26px;border:5px solid rgba(250,246,240,.85);box-shadow:0 20px 40px rgba(0,0,0,.30);background:var(--tlx-areia)}
+@media(min-width:820px){.tlx-photo{height:380px}}
+.tlx-preco-badge{position:absolute;top:6px;right:2px;width:104px;height:104px;padding:8px;border-radius:50%;background:var(--tlx-areia);color:var(--tlx-deep);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transform:rotate(8deg);box-shadow:0 12px 26px rgba(0,0,0,.28);border:2px dashed rgba(95,47,38,.45)}
+.tlx-preco-badge strong{font-family:var(--tlx-cond);font-size:24px;line-height:1}
+.tlx-preco-badge span{font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.tlx-pin{position:absolute;display:flex;align-items:center;gap:7px;background:rgba(250,246,240,.96);color:#3b2a20;font-size:11.5px;font-weight:800;border-radius:999px;padding:7px 11px 7px 8px;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:78%}
+.tlx-pin::before{content:"";width:11px;height:11px;flex:none;border-radius:50%;background:#9a4a3c;box-shadow:0 0 0 3px rgba(154,74,60,.30)}
+.tlx-pin-1{top:16%;left:-4px}.tlx-pin-2{top:46%;right:-4px}.tlx-pin-3{bottom:9%;left:-4px}
+@keyframes tlxUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.tlx-anim{animation:tlxUp .65s cubic-bezier(.22,.9,.32,1) both}
+.tlx-anim-d1{animation-delay:.08s}.tlx-anim-d2{animation-delay:.16s}.tlx-anim-d3{animation-delay:.24s}
+.tlx-sec-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px;margin-bottom:6px}
+.tlx-sec-title{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;line-height:.95;font-size:clamp(34px,8vw,54px);color:#3b2a20}
+.tlx-sec-title em{font-style:normal;color:#9a4a3c}
+.tlx-sec-sub{font-size:13.5px;color:#716154;max-width:34rem}
+.tlx-chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tlx-chips::-webkit-scrollbar{display:none}
+.tlx-chip{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #d8c7b4;background:rgba(255,254,251,.82);backdrop-filter:blur(8px);color:#3b2a20;font-weight:700;font-size:13.5px;cursor:pointer}
+.tlx-chip[aria-pressed="true"]{background:#3b2a20;color:#faf6f0;border-color:#3b2a20}
+.tlx-dest-grid{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.tlx-dest-grid::-webkit-scrollbar{display:none}
+@media(min-width:820px){.tlx-dest-grid{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}}
+.tlx-card{flex:0 0 min(78vw,320px);scroll-snap-align:start;background:#fffefb;border:1px solid #e7dccf;border-radius:24px;overflow:hidden;box-shadow:0 4px 14px rgba(59,42,32,.07),0 16px 34px rgba(59,42,32,.06);display:flex;flex-direction:column}
+@media(min-width:820px){.tlx-card{flex:none}}
+.tlx-card-imgwrap{position:relative;background:linear-gradient(135deg,#f7ede1,#f3e3d3)}
+.tlx-card img{width:100%;height:176px;object-fit:cover;display:block;cursor:pointer}
+.tlx-card-badge{position:absolute;top:10px;left:10px;background:rgba(59,42,32,.88);color:#faf6f0;font-size:11px;font-weight:800;border-radius:999px;padding:5px 10px}
+.tlx-card-qtd{position:absolute;top:10px;right:10px;background:#9a4a3c;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:5px 10px}
+.tlx-card-body{padding:14px 16px 16px;display:flex;flex-direction:column;flex:1}
+.tlx-card-cat{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#96631c}
+.tlx-card-nome{font-size:17px;font-weight:800;line-height:1.2;margin-top:3px;cursor:pointer}
+.tlx-card-desc{font-size:12.5px;color:#716154;line-height:1.45;margin-top:5px;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tlx-card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.tlx-card-preco{font-family:var(--tlx-cond);font-weight:800;font-size:26px;color:#9a4a3c;line-height:1}
+.tlx-add{min-height:46px;padding:0 18px;border-radius:999px;background:#9a4a3c;color:#fff;font-weight:800;font-size:14px;cursor:pointer;border:0;box-shadow:0 8px 18px rgba(154,74,60,.30)}
+.tlx-add:active{transform:scale(.97)}
+.tlx-add.na-sacola{background:#4f7a57;box-shadow:0 8px 18px rgba(79,122,87,.30)}
+.tlx-editorial{position:relative;overflow:hidden;border-radius:28px;background:linear-gradient(140deg,#7a3b2e,#9a4a3c);color:#faf6f0;display:grid;box-shadow:0 18px 44px rgba(95,47,38,.25)}
+@media(min-width:820px){.tlx-editorial{grid-template-columns:1fr 1fr}}
+.tlx-editorial img{width:100%;height:240px;object-fit:cover;display:block}
+@media(min-width:820px){.tlx-editorial img{height:100%;min-height:340px}}
+.tlx-editorial-txt{padding:28px 24px}
+.tlx-editorial h2{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;line-height:.95;font-size:clamp(36px,8vw,56px)}
+.tlx-editorial h2 em{font-style:normal;color:#eec27f}
+.tlx-editorial p{color:#f6e3dc;font-size:14.5px;line-height:1.6;margin-top:12px;max-width:30rem}
+.tlx-editorial-selos{display:flex;flex-wrap:wrap;gap:18px;margin-top:22px}
+.tlx-editorial-selos div{text-align:center;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;max-width:104px}
+.tlx-editorial-selos i{display:block;font-size:24px;color:#eec27f;margin-bottom:7px}
+.tlx-beneficios{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:820px){.tlx-beneficios{grid-template-columns:repeat(4,1fr)}}
+.tlx-beneficio{background:#fffefb;border:1px solid #e7dccf;border-radius:20px;padding:18px 16px;box-shadow:0 2px 10px rgba(59,42,32,.05)}
+.tlx-beneficio i{font-size:22px;color:#9a4a3c}
+.tlx-beneficio strong{display:block;font-size:14px;margin-top:9px}
+.tlx-beneficio span{display:block;font-size:12.5px;color:#716154;line-height:1.45;margin-top:3px}
+.tlx-beneficio a{color:#446b4c;font-weight:800}
+#cardapio h2,#rastreio h2{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:clamp(30px,7vw,44px)!important;line-height:1}
+#produtosLista article{border-radius:24px!important}
+#produtosLista article img{height:190px!important}
+footer{background:#2e2019;color:#f0dccf;border-top:0!important;margin-top:3rem}
+footer #empFooter{color:#d8c7b4!important}
+footer #empFooter a,footer #empFooter button{color:#eec27f!important}
+.tlx-footer{max-width:72rem;margin:0 auto;padding:8px 16px 30px;display:grid;gap:20px}
+@media(min-width:820px){.tlx-footer{grid-template-columns:1.2fr 1fr 1fr}}
+.tlx-footer-brand{font-family:var(--tlx-cond);font-weight:800;text-transform:uppercase;font-size:44px;line-height:.95;color:#faf6f0}
+.tlx-footer-brand span{color:#eec27f}
+.tlx-footer h3{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#eec27f;margin-bottom:9px}
+.tlx-footer p,.tlx-footer a{font-size:13.5px;line-height:1.65;color:#f0dccf}
+.tlx-footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.tlx-footer .tlx-wpp{display:inline-flex;align-items:center;gap:8px;background:#446b4c;color:#fff!important;border-radius:999px;padding:0 18px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.tlx-anim{animation:none}.tlx-cta-main:active,.tlx-add:active{transform:none}}
+</style>
+<script>
+(function(){
+'use strict';
+function $(id){return document.getElementById(id)}
+function escT(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function db(){try{return TropicalCore.loadDB()}catch(e){return{produtos:[],categorias:[],empresa:{}}}}
+function vendavel(p){try{return produtoVendavel(p)}catch(e){return !!(p&&p.ativo!==false&&p.nome)}}
+function preco(p){try{return precoProduto(p)}catch(e){return Number(p&&p.preco)||0}}
+function brl(v){try{return TropicalCore.fmtBRL(v)}catch(e){return 'R$ '+Number(v||0).toFixed(2).replace('.',',')}}
+function foto(p){try{return TropicalCore.fotoDoProduto(p)}catch(e){return ''}}
+function qtd(p){try{return qtdNoCarrinho(p.id)}catch(e){return 0}}
+function montavel(p){try{return ehMontavel(p)}catch(e){return /jantinha/i.test(p.nome||'')}}
+function temOpcoes(p){try{return temEscolhas(p)}catch(e){return false}}
+var main=document.querySelector('main');if(!main)return;
+var heroSec=main.querySelector('section');var cardapio=$('cardapio');if(!heroSec||!cardapio)return;
+/* ---------- HERO ---------- */
+var slogan=$('empSlogan'),horario=$('empHorario'),selo=$('seloLoja'),btnInst=$('btnInstalarApp');
+var mesaTxt=($('mesaBadge')&&$('mesaBadge').textContent||'').trim();
+var ehMesa=/mesa\s*#?\s*\d+/i.test(mesaTxt);
+/* resgata a barra Baixar app (+ marcador) antes de reconstruir o hero */
+var barraAntes=$('tlBaixarBar');
+if(barraAntes&&heroSec.contains(barraAntes)){
+ var marc=barraAntes.previousSibling;
+ main.insertBefore(barraAntes,heroSec.nextSibling);
+ if(marc&&marc.nodeType===8)main.insertBefore(marc,barraAntes);
+}
+heroSec.className='tlx-hero reveal is-visible';
+heroSec.setAttribute('aria-label','Tropical Lanches — jantinha montável');
+heroSec.innerHTML='<div class="tlx-ghost" aria-hidden="true">TROPICAL</div>'+
+ '<div class="tlx-hero-grid"><div>'+
+  '<div class="tlx-eyebrow tlx-anim"><span>Tropical Lanches • Lanchonete</span>'+(ehMesa?'<span class="tlx-mesa">'+escT(mesaTxt)+'</span>':'')+'</div>'+
+  '<h1 class="tlx-title tlx-anim tlx-anim-d1">Jantinha<span class="tlx-l2">Montável</span></h1>'+
+  '<div class="tlx-anim tlx-anim-d2" id="tlxSloganSlot"></div>'+
+  '<p class="tlx-hero-sub tlx-anim tlx-anim-d2">Arroz, feijão, purê ou batata, tomate e alface — você monta do seu jeito, sem acréscimo.</p>'+
+  '<div class="tlx-cta-row tlx-anim tlx-anim-d3"><a class="tlx-cta-main" href="#cardapio">Pedir agora <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>'+
+  '<button type="button" class="tlx-cta-montar" id="tlxMontar">Montar minha jantinha</button></div>'+
+  '<div class="tlx-sec-row"><a href="#rastreio" class="btn-elastic btn-outline px-5 py-2.5 text-sm"><i class="fa-solid fa-location-crosshairs"></i> Rastrear Pedido</a><span id="tlxInstSlot"></span></div>'+
+  '<div class="tlx-selos"><span class="tlx-selo"><i class="fa-solid fa-utensils"></i> Feito na hora</span>'+
+  '<span class="tlx-selo"><i class="fa-solid fa-motorcycle"></i> Delivery, mesa ou retirada</span>'+
+  '<span class="tlx-selo"><i class="fa-solid fa-bag-shopping"></i> Pix, cartão ou dinheiro no delivery</span></div>'+
+ '</div>'+
+ '<div class="tlx-photo-wrap tlx-anim tlx-anim-d2"><img class="tlx-photo" id="tlxHeroFoto" alt="Jantinha Tropical" />'+
+  '<div class="tlx-preco-badge" id="tlxHeroPreco"><span>Jantinha</span><strong>R$ 30</strong><span>sem acréscimo</span></div>'+
+  '<span class="tlx-pin tlx-pin-1">Feijão de caldo ou tropeiro</span>'+
+  '<span class="tlx-pin tlx-pin-2">Purê ou batata</span>'+
+  '<span class="tlx-pin tlx-pin-3">Carne bovina ou frango</span></div></div>'+
+ '<div class="tlx-hero-meta"><span id="tlxHorarioSlot"></span><span id="tlxSeloSlot"></span></div>';
+if(slogan)$('tlxSloganSlot').appendChild(slogan);
+if(horario)$('tlxHorarioSlot').appendChild(horario);
+if(selo)$('tlxSeloSlot').appendChild(selo);
+if(btnInst)$('tlxInstSlot').appendChild(btnInst);
+function produtoJantinha(){var ps=db().produtos||[];return ps.find(function(p){return vendavel(p)&&montavel(p)})||ps.find(function(p){return montavel(p)})||null}
+function pintarHero(){var j=produtoJantinha();if(!j)return;
+ var img=$('tlxHeroFoto');if(img){var f=foto(j);if(f&&img.getAttribute('src')!==f)img.src=f;img.alt=j.nome||'Jantinha Tropical'}
+ var badge=$('tlxHeroPreco');if(badge)badge.querySelector('strong').textContent=brl(preco(j)).replace(',00','');
+ var mesaAtual=($('mesaBadge')&&$('mesaBadge').textContent||'').trim();
+ var chip=heroSec.querySelector('.tlx-mesa');
+ if(/mesa\s*#?\s*\d+/i.test(mesaAtual)){if(!chip){chip=document.createElement('span');chip.className='tlx-mesa';heroSec.querySelector('.tlx-eyebrow').appendChild(chip)}chip.textContent=mesaAtual}
+ else if(chip)chip.remove();
+}
+$('tlxMontar').addEventListener('click',function(){var j=produtoJantinha();
+ if(j&&window.addCart){window.addCart(j.id,this)}else{location.hash='#cardapio'}});
+/* barra Baixar app continua logo depois do hero (marcador existente) */
+function recolocarBaixar(){var barra=$('tlBaixarBar');if(!barra)return;
+ var pai=barra.parentNode;if(pai&&pai!==main&&!heroSec.contains(barra)&&!$('loginOverlay').contains(barra)){
+  /* marcador fica onde estava; só garante que a barra não ficou dentro do hero novo */
+ }
+ if(heroSec.contains(barra))main.insertBefore(barra,heroSec.nextSibling);
+}
+/* ---------- DESTAQUES ---------- */
+var dest=document.createElement('section');dest.id='destaques';dest.className='reveal is-visible';
+dest.setAttribute('aria-label','Destaques do cardápio');
+dest.innerHTML='<div class="tlx-sec-head"><div><h2 class="tlx-sec-title">Os <em>favoritos</em></h2>'+
+ '<p class="tlx-sec-sub">Os mais pedidos da casa, direto do cardápio — toque em adicionar e monte do seu jeito.</p></div></div>'+
+ '<div class="tlx-chips" id="tlxChips" role="group" aria-label="Filtrar destaques por categoria"></div>'+
+ '<div class="tlx-dest-grid" id="tlxDestGrid"></div>';
+main.insertBefore(dest,cardapio);
+var catDest='Todos';
+var CURADORIA=[5,215,315,105,103,502,209,307,407,101];
+function categorias(){var d=db();var ativos=(d.produtos||[]).filter(vendavel);var cats=['Todos'];
+ [].concat(d.categorias||[],ativos.map(function(p){return p.categoria||'Outros'})).forEach(function(c){c=String(c||'').trim();
+  if(c&&!cats.some(function(x){return x.toLowerCase()===c.toLowerCase()}))cats.push(c)});
+ return cats}
+function escolhidos(){var ativos=(db().produtos||[]).filter(vendavel);
+ if(catDest!=='Todos'){var daCat=ativos.filter(function(p){return String(p.categoria||'Outros').toLowerCase()===catDest.toLowerCase()});
+  daCat.sort(function(a,b){var ia=CURADORIA.indexOf(Number(a.id)),ib=CURADORIA.indexOf(Number(b.id));
+   return (ia<0?99:ia)-(ib<0?99:ib)});return daCat.slice(0,6)}
+ var out=[];CURADORIA.forEach(function(id){var p=ativos.find(function(x){return String(x.id)===String(id)});if(p&&out.length<6)out.push(p)});
+ ativos.forEach(function(p){if(out.length<6&&out.indexOf(p)<0)out.push(p)});
+ return out}
+function pintarDestaques(){
+ var chips=$('tlxChips'),grid=$('tlxDestGrid');if(!chips||!grid)return;
+ var cats=categorias();if(cats.indexOf(catDest)<0)catDest='Todos';
+ chips.innerHTML=cats.map(function(c){return '<button type="button" class="tlx-chip" data-tlx-cat="'+escT(c)+'" aria-pressed="'+(c===catDest)+'">'+escT(c)+'</button>'}).join('');
+ var itens=escolhidos();
+ grid.innerHTML=itens.length?itens.map(function(p){var n=qtd(p);
+  return '<article class="tlx-card"><div class="tlx-card-imgwrap">'+
+   '<img src="'+escT(foto(p))+'" alt="'+escT(p.nome)+'" loading="lazy" data-tlx-detail="'+escT(p.id)+'" onerror="this.onerror=null;this.src=TropicalCore.fotoDoProduto(null)" />'+
+   (montavel(p)?'<span class="tlx-card-badge">Montável</span>':temOpcoes(p)?'<span class="tlx-card-badge">Com opções</span>':'')+
+   (n>0?'<span class="tlx-card-qtd"><i class="fa-solid fa-bag-shopping"></i> '+n+' na sacola</span>':'')+'</div>'+
+   '<div class="tlx-card-body"><span class="tlx-card-cat">'+escT(p.categoria||'Outros')+'</span>'+
+   '<h3 class="tlx-card-nome" data-tlx-detail="'+escT(p.id)+'">'+escT(p.nome)+'</h3>'+
+   '<p class="tlx-card-desc">'+escT(p.desc||'')+'</p>'+
+   '<div class="tlx-card-foot"><span class="tlx-card-preco">'+escT(brl(preco(p)))+'</span>'+
+   '<button type="button" class="tlx-add'+(n>0?' na-sacola':'')+'" data-tlx-add="'+escT(p.id)+'" aria-label="Adicionar '+escT(p.nome)+' à sacola">'+(n>0?'<i class="fa-solid fa-bag-shopping"></i> Na sacola • '+n:'+ Adicionar')+'</button></div></div></article>'}).join('')
+  :'<p class="tlx-sec-sub">Nenhum item nesta categoria agora.</p>';
+}
+dest.addEventListener('click',function(e){
+ var chip=e.target.closest('[data-tlx-cat]');
+ if(chip){catDest=chip.getAttribute('data-tlx-cat');pintarDestaques();
+  if(window.setCat)window.setCat(catDest);return}
+ var add=e.target.closest('[data-tlx-add]');
+ if(add){if(window.addCart)window.addCart(add.getAttribute('data-tlx-add'),add);
+  setTimeout(pintarDestaques,900);return}
+ var det=e.target.closest('[data-tlx-detail]');
+ if(det&&window.abrirDetalhe)window.abrirDetalhe(det.getAttribute('data-tlx-detail'));
+});
+/* ---------- EDITORIAL + BENEFÍCIOS ---------- */
+var rastreio=$('rastreio');
+var editorial=document.createElement('section');editorial.className='tlx-editorial reveal is-visible';
+editorial.setAttribute('aria-label','Feito na hora');
+editorial.innerHTML='<img id="tlxEdFoto" alt="Prato da Tropical Lanches" loading="lazy" />'+
+ '<div class="tlx-editorial-txt"><h2>Feito na hora,<br /><em>do seu jeito</em></h2>'+
+ '<p>A jantinha você monta sem acréscimo: feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango. Tem também sanduíches, pizzas, porções, sucos e cremes — tudo no cardápio, com preço na tela antes de pedir.</p>'+
+ '<div class="tlx-editorial-selos">'+
+ '<div><i class="fa-solid fa-store"></i>Preparo na hora</div>'+
+ '<div><i class="fa-solid fa-utensils"></i>Montável sem acréscimo</div>'+
+ '<div><i class="fa-solid fa-motorcycle"></i>Entrega, mesa ou retirada</div></div></div>';
+var beneficios=document.createElement('section');beneficios.className='reveal is-visible';
+beneficios.setAttribute('aria-label','Como funciona');
+beneficios.innerHTML='<div class="tlx-sec-head"><h2 class="tlx-sec-title">Pedir é <em>fácil</em></h2></div>'+
+ '<div class="tlx-beneficios">'+
+ '<div class="tlx-beneficio"><i class="fa-solid fa-utensils"></i><strong>Feito na hora</strong><span>Seu pedido entra na cozinha assim que você confirma.</span></div>'+
+ '<div class="tlx-beneficio"><i class="fa-solid fa-motorcycle"></i><strong>Delivery, mesa ou retirada</strong><span>Na mesa, escaneie o QR da sua mesa. No delivery, acompanhe o motoboy no mapa.</span></div>'+
+ '<div class="tlx-beneficio"><i class="fa-solid fa-bag-shopping"></i><strong>Pagamento simples</strong><span>Pix, cartão ou dinheiro no delivery. Mesa e retirada: pagamento no balcão.</span></div>'+
+ '<div class="tlx-beneficio"><i class="fa-brands fa-whatsapp"></i><strong>Fala com a gente</strong><span><a href="https://wa.me/5562984913598" target="_blank" rel="noopener">(62) 98491-3598</a></span></div>'+
+ '</div>';
+if(rastreio){main.insertBefore(editorial,rastreio);main.insertBefore(beneficios,rastreio)}
+else{main.appendChild(editorial);main.appendChild(beneficios)}
+function pintarEditorial(){var ps=(db().produtos||[]).filter(vendavel);
+ var p=ps.find(function(x){return String(x.id)==='315'})||ps.find(function(x){return /pizza/i.test(x.categoria||'')})||produtoJantinha();
+ var img=$('tlxEdFoto');if(p&&img){var f=foto(p);if(f&&img.getAttribute('src')!==f)img.src=f;img.alt=p.nome}}
+/* ---------- RODAPÉ ---------- */
+var footer=document.querySelector('footer');
+if(footer&&!$('tlxFooter')){
+ var rod=document.createElement('div');rod.className='tlx-footer';rod.id='tlxFooter';
+ rod.innerHTML='<div><div class="tlx-footer-brand">Tropical<br /><span>Lanches</span></div>'+
+  '<p style="margin-top:10px">Lanchonete em Bonfinópolis/GO. Jantinha montável, sanduíches, pizzas e porções.</p></div>'+
+  '<div><h3>Onde estamos</h3><p>Rua Ramiro Dorneles, Praça José Soares Dorneles, SN<br />Jardim Santana — CEP 75195-000<br />Bonfinópolis/GO</p><p>Horário a confirmar</p></div>'+
+  '<div><h3>Peça agora</h3><p><a class="tlx-wpp" href="https://wa.me/5562984913598" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> (62) 98491-3598</a></p>'+
+  '<p><a href="#cardapio">Ver cardápio</a> &nbsp;•&nbsp; <a href="#rastreio">Rastrear pedido</a></p></div>';
+ footer.appendChild(rod);
+}
+/* ---------- sincroniza com cardápio/sacola existentes ---------- */
+var timer=null;
+function atualizar(){clearTimeout(timer);timer=setTimeout(function(){pintarHero();pintarDestaques();pintarEditorial();recolocarBaixar()},120)}
+pintarHero();pintarDestaques();pintarEditorial();
+if(window.MutationObserver){
+ var lista=$('produtosLista');if(lista)new MutationObserver(atualizar).observe(lista,{childList:true});
+ var cc=$('cartCount');if(cc)new MutationObserver(atualizar).observe(cc,{childList:true,characterData:true,subtree:true});
+ var mb=$('mesaBadge');if(mb)new MutationObserver(atualizar).observe(mb,{childList:true,characterData:true,subtree:true});
+}
+setTimeout(atualizar,600);setTimeout(atualizar,1800);
+})();
+</script>
+<!-- LAYOUT-20261225:fim -->
 </body>
 </html>
