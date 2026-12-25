@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tropical Lanches — Cardápio Digital v9</title>
   <!-- PWA-TROPICAL:inicio (manifest/service worker vivem ao lado do painel quando hospedado em https) -->
-  <meta name="theme-color" content="#f7f5f1" />
+  <meta name="theme-color" content="#fff1e6" />
   <link rel="manifest" href="manifest.webmanifest" />
   <script>/* arquivo avulso (nome próprio/file:) não tem manifest ao lado: remove p/ não gerar 404 */
   if (!/(^|\/)(index\.html)?$/.test(location.pathname)) {
@@ -9063,8 +9063,11 @@ window.tlAtivarAvisos=async function(nome,telefone){
  localStorage.setItem('tl_avisos','1');pintarBotoes();
  return{ok:true,tokenId:idAparelho()}};
 window.tlDesativarAvisos=async function(){
- try{var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription();
-  if(sub)await sub.unsubscribe()}catch(e){}
+ /* sem SW ativo o ready nunca resolve: timeout 1,5s p/ revogar nao travar */
+ try{var reg=await Promise.race([navigator.serviceWorker.ready,
+   new Promise(function(r){setTimeout(function(){r(null)},1500)})]);
+  if(reg){var sub=await reg.pushManager.getSubscription();
+   if(sub)await sub.unsubscribe()}}catch(e){}
  try{await fetch(fsUrl('tl_tokens/'+idAparelho()),{method:'DELETE'})}catch(e){}
  localStorage.removeItem('tl_avisos');pintarBotoes();return{ok:true}};
 /* gatilhos de status -> carteiro /evento (ele confere o status real no Firestore) */
@@ -9452,5 +9455,653 @@ setTimeout(atualizar,600);setTimeout(atualizar,1800);
 </script>
 <!-- CLEAN-PUSH-20261225:fim-cliente -->
 <!-- CLEAN-PUSH-20261225:fim -->
+<!-- FOODDASH-20261225:inicio layout pessego/laranja + consentimentos -->
+<!-- FOODDASH-20261225:comum paleta pessego/laranja (estilo aprendido da referencia, sem copiar marca/textos/fotos) -->
+<style id="tl-fooddash-20261225">
+:root{
+ --fd-bg:#fff1e6;--fd-bg2:#ffe9d9;--fd-surface:#ffffff;--fd-ink:#1c130c;--fd-ink2:#33241a;
+ --fd-muted:#5f4a3a;--fd-line:#f2dbc6;--fd-laranja:#ff7a1a;--fd-laranja-forte:#b34a00;
+ --fd-laranja-texto:#a84300;--fd-marrom:#7a3a12;--fd-verde:#2e6b3e;--fd-erro:#b3261e;
+ --fd-sombra:0 1px 2px rgba(122,58,18,.05),0 12px 30px rgba(122,58,18,.08);
+ /* remapeia os tokens do clean/paleta: funcoes intactas, so a cor muda */
+ --c-bg:#fff1e6;--c-surface:#ffffff;--c-ink:#1c130c;--c-ink2:#33241a;--c-muted:#5f4a3a;
+ --c-line:#f2dbc6;--c-black:#1c130c;--c-accent:#b34a00;--c-green:#2e6b3e;--c-amber:#8a5a12;
+ --c-shadow:0 1px 2px rgba(122,58,18,.05),0 12px 30px rgba(122,58,18,.08);
+ --tl-bg:#fff1e6;--tl-fundo:#fff1e6;--tl-surface:#ffffff;--tl-surface-muted:#ffe9d9;
+ --tl-text:#1c130c;--tl-texto:#1c130c;--tl-muted:#5f4a3a;--tl-suave:#5f4a3a;
+ --tl-border:#f2dbc6;--tl-border-strong:#e8c39c;--tl-primary:#b34a00;--tl-bordo:#b34a00;
+ --tl-primary-hover:#a84300;--tl-primary-pressed:#8f3a00;--tl-primary-soft:#ffe9d9;
+ --tl-accent:#ff7a1a;--tl-laranja:#ff7a1a;--tl-accent-soft:#ffe9d9;
+ --tl-ok:#2e6b3e;--tl-success:#2e6b3e;--tl-success-soft:#e3eee2;
+ --tl-error:#b3261e;--tl-error-soft:#fbe9e7;--tl-info:#5f4a3a;--tl-info-soft:#ffe9d9;
+}
+html{background:var(--fd-bg)}
+body{background:var(--fd-bg)!important;color:var(--fd-ink)}
+::selection{background:var(--fd-laranja);color:var(--fd-ink)}
+:focus-visible{outline:3px solid var(--fd-laranja-texto);outline-offset:2px}
+/* caixa de icone laranja vivo + icone espresso (contraste 7,0:1) */
+.tl-ico{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+.tl-ico i{color:var(--fd-ink)!important}
+.tl-ico svg{stroke:var(--fd-ink)}
+.clean-card{background:var(--fd-surface)!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important;color:var(--fd-ink)}
+/* acao primaria: pill laranja vivo + texto espresso (AA); branco so no laranja forte */
+.btn-accent{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border:1px solid var(--fd-laranja)!important;box-shadow:0 10px 24px rgba(255,122,26,.35)!important}
+.btn-accent i{color:var(--fd-ink)!important}
+.btn-accent:hover{background:#ff8a38!important}
+.btn-outline{background:var(--fd-surface)!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja-forte)!important}
+.btn-outline:hover{border-color:var(--fd-laranja-texto)!important;background:var(--fd-bg)!important}
+.btn-outline i{color:var(--fd-laranja-texto)!important}
+.input-clean{background:var(--fd-surface)!important;border-color:var(--fd-line)!important;color:var(--fd-ink)!important}
+.input-clean:focus{border-color:var(--fd-laranja-forte)!important;outline:3px solid rgba(255,122,26,.35)!important}
+input,select,textarea{accent-color:var(--fd-laranja-forte)}
+/* cores antigas em classes utilitarias (arbitrary values) -> paleta nova */
+[class*="text-[#9a4a3c]"]{color:var(--fd-laranja-texto)!important}
+[class*="bg-[#9a4a3c]"]{background-color:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+[class*="border-[#9a4a3c]"]{border-color:var(--fd-line)!important}
+[class*="text-[#a86434]"]{color:var(--fd-laranja-texto)!important}
+[class*="bg-[#a86434]"]{background-color:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+[class*="border-[#a86434]"]{border-color:#e8c39c!important}
+[class*="text-[#716154]"]{color:var(--fd-muted)!important}
+[class*="bg-[#fdfaf5]"],[class*="bg-[#faf6f0]"],[class*="bg-[#f7ede1]"]{background-color:var(--fd-bg)!important}
+[class*="bg-[#44362c]"]{background-color:var(--fd-surface)!important}
+[class*="text-[#96631c]"]{color:#8a5a12!important}
+[class*="border-[#c9932f]"]{border-color:#d9a441!important}
+.opcao-pill[aria-pressed="true"]{background:var(--fd-laranja)!important;border-color:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+/* avisos (push) na paleta nova, funcao intacta */
+.tl-avisos-btn{border-color:var(--fd-laranja-forte);background:var(--fd-surface);color:var(--fd-ink)}
+.tl-avisos-btn.ativado{background:var(--fd-laranja);color:var(--fd-ink);border-color:var(--fd-laranja)}
+.tl-avisos-btn.ativado .tl-ico{background:#fff!important}
+.tl-avisos-btn.aguardando{border-color:var(--fd-line);color:var(--fd-muted)}
+.tl-avisos-btn.aguardando .tl-ico{background:#e8c39c!important}
+.tl-avisos-nota{color:var(--fd-muted)}
+.tl-avisos-off{border-color:var(--fd-line);color:var(--fd-muted)}
+/* baixar app + ativar som na paleta nova */
+#tlBaixarAndroid{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja)!important}
+#tlBaixarIPhone{background:#fff!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja-forte)!important}
+#tlAtivarSom{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja-forte)!important;box-shadow:0 12px 26px rgba(255,122,26,.45)!important}
+/* selo de conexao / status: semantica preservada, legivel no pessego */
+#firebaseStatus{background:var(--fd-surface)!important;color:var(--fd-ink)!important;border:1px solid var(--fd-line)!important;box-shadow:var(--fd-sombra)}
+#toast{background:var(--fd-ink)!important;color:#fff1e6!important}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+<!-- FOODDASH-20261225:cliente hero pessego, foto circular anel tracejado, favoritos circulares, banner jantinha, rodape pessego + cadastro com consentimentos -->
+<style id="tl-fooddash-cliente">
+header{background:rgba(255,241,230,.94)!important;border-bottom:1px dashed #e8c39c!important}
+#empNomeHdr{color:var(--fd-ink)}
+#mesaBadge{color:var(--fd-muted)!important}
+#btnCarrinho{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border-color:var(--fd-laranja)!important}
+#btnCarrinho i{color:var(--fd-ink)!important}
+#cartCount{background:var(--fd-ink)!important;color:#fff!important}
+#searchInput{background:#fff!important;border:1.5px solid var(--fd-line)!important;color:var(--fd-ink)!important}
+#searchWrap button{background:#fff!important;border:1.5px solid var(--fd-line)!important;color:var(--fd-laranja-texto)!important;border-radius:999px!important}
+#searchWrap button i{color:var(--fd-laranja-texto)!important}
+.origin-menu-panel{background:#fff!important;border:1px solid var(--fd-line)!important;box-shadow:var(--fd-sombra)!important}
+.origin-menu-panel a,.origin-menu-panel button{color:var(--fd-ink)!important}
+.origin-menu-panel a:hover,.origin-menu-panel button:hover{background:var(--fd-bg)!important}
+/* HERO estilo referencia: fundo pessego, titulo duas cores, foto circular */
+.tlx-hero{background:linear-gradient(180deg,var(--fd-bg),var(--fd-bg2));border:0!important;box-shadow:none!important;border-radius:28px;padding:28px 18px;color:var(--fd-ink)}
+@media(min-width:820px){.tlx-hero{padding:44px 40px}}
+.tlx-eyebrow{color:var(--fd-laranja-texto)}
+.tlx-mesa{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+.tlx-title{color:var(--fd-ink)}
+.tlx-title .tlx-l2{color:var(--fd-laranja-forte)}
+.tlx-hero #empSlogan{color:var(--fd-ink2)!important}
+.tlx-hero #empSlogan span{color:var(--fd-laranja-texto)!important}
+.tlx-hero-sub{color:var(--fd-muted)}
+.tlx-preco-row strong{color:var(--fd-ink)}
+.tlx-preco-row span{color:var(--fd-verde)}
+.tlx-cta-main{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;box-shadow:0 12px 26px rgba(255,122,26,.4)!important}
+.tlx-cta-main svg{stroke:var(--fd-ink)!important}
+.tlx-cta-montar{background:#fff!important;color:var(--fd-ink)!important;border:1.5px solid var(--fd-laranja-forte)!important}
+.tlx-cta-montar:hover{border-color:var(--fd-laranja-texto)!important;background:var(--fd-bg)!important}
+.tlx-photo-wrap{display:grid;place-items:center;padding:16px 8px}
+.tlx-photo{width:min(78vw,340px)!important;height:auto!important;aspect-ratio:1;object-fit:cover;border-radius:50%!important;outline:3px dashed var(--fd-laranja);outline-offset:12px;box-shadow:0 24px 48px rgba(122,58,18,.22)!important;background:var(--fd-bg2)}
+@media(min-width:820px){.tlx-photo{width:min(34vw,430px)!important}}
+.tlx-preco-badge{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;box-shadow:0 12px 26px rgba(255,122,26,.45)!important}
+.tlx-preco-badge span{color:var(--fd-ink2)!important}
+.tlx-pin{background:rgba(255,255,255,.97)!important;color:var(--fd-ink)!important;border-color:var(--fd-line)!important}
+.tlx-hero-meta{border-top:1px dashed #e8c39c}
+.tlx-meta-item{color:var(--fd-muted)}
+.tlx-meta-item strong{color:var(--fd-ink)}
+.tlx-meta-item a{color:var(--fd-laranja-texto)}
+.tlx-hero-meta #empHorario{color:var(--fd-muted)!important}
+.tlx-hero-meta #seloLoja{color:var(--fd-ink2)!important}
+/* faixa branca de beneficios (fatos reais) */
+.fd-beneficios-bar{background:#fff;border:1px solid var(--fd-line);border-radius:22px;box-shadow:var(--fd-sombra);padding:18px;display:grid;gap:14px;margin-top:0!important}
+@media(min-width:700px){.fd-beneficios-bar{grid-template-columns:repeat(3,1fr);padding:22px 26px}}
+.fd-beneficios-bar .tlx-selo{background:transparent!important;border:0!important;padding:0!important;align-items:flex-start;font-size:14px;color:var(--fd-ink)}
+.fd-beneficios-bar .tlx-selo strong{display:block;font-size:15px;color:var(--fd-ink)}
+.fd-beneficios-bar .tlx-selo small{display:block;font-size:12.5px;font-weight:600;color:var(--fd-muted);line-height:1.45;margin-top:2px}
+/* favoritos / pratos: fotos circulares em anel tracejado laranja */
+.tlx-sec-title{color:var(--fd-ink)}
+.tlx-sec-title em{color:var(--fd-laranja-forte)}
+.tlx-sec-sub{color:var(--fd-muted)}
+.tlx-chip{background:#fff!important;border-color:var(--fd-line)!important;color:var(--fd-ink2)!important}
+.tlx-chip[aria-pressed="true"]{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border-color:var(--fd-laranja)!important}
+.tlx-chip[aria-pressed="true"] .tl-ico{background:#fff!important;color:var(--fd-ink)!important}
+.tlx-card{background:#fff!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important}
+.tlx-card-imgwrap{background:transparent!important;padding:26px 0 6px;display:grid;place-items:center}
+.tlx-card img{width:168px!important;height:168px!important;border-radius:50%!important;object-fit:cover;outline:3px dashed var(--fd-laranja);outline-offset:7px}
+.tlx-card-badge{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;top:14px;left:14px}
+.tlx-card-qtd{background:var(--fd-verde)!important;color:#fff!important;top:14px;right:14px}
+.tlx-card-cat{color:var(--fd-laranja-texto)}
+.tlx-card-nome{color:var(--fd-ink)}
+.tlx-card-desc{color:var(--fd-muted)}
+.tlx-card-preco{color:var(--fd-ink)}
+.tlx-add{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+.tlx-add.na-sacola{background:var(--fd-verde)!important;color:#fff!important}
+/* banner oferta (sem desconto inventado: jantinha R$ 30 sem acrescimo) */
+.fd-banner{background:linear-gradient(120deg,var(--fd-marrom),#8f4514 60%,var(--fd-laranja-forte));border-radius:28px;box-shadow:var(--fd-sombra);color:#fff;padding:28px 22px;display:grid;gap:20px;align-items:center;overflow:hidden;position:relative}
+@media(min-width:820px){.fd-banner{grid-template-columns:1.2fr .8fr;padding:40px}}
+.fd-banner h2{font-size:clamp(26px,6vw,38px);font-weight:850;letter-spacing:-.025em;line-height:1.08;color:#fff}
+.fd-banner h2 em{font-style:normal;color:#ffb37a}
+.fd-banner p{color:#ffe9d9;font-size:15px;line-height:1.6;margin-top:10px;max-width:30rem}
+.fd-banner-cta{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border-radius:999px;background:var(--fd-laranja);color:var(--fd-ink);font-weight:850;font-size:15px;border:0;cursor:pointer;margin-top:18px;box-shadow:0 12px 26px rgba(0,0,0,.25)}
+.fd-banner-preco{display:inline-flex;align-items:baseline;gap:8px;background:#fff;color:var(--fd-ink);border-radius:999px;padding:8px 18px;font-weight:850;margin-top:16px}
+.fd-banner-preco strong{font-size:22px}
+.fd-banner-preco span{font-size:12px;font-weight:750;color:var(--fd-verde)}
+.fd-banner-foto{display:grid;place-items:center}
+.fd-banner-foto img{width:min(64vw,280px);aspect-ratio:1;object-fit:cover;border-radius:50%;outline:3px dashed var(--fd-laranja);outline-offset:10px;box-shadow:0 24px 48px rgba(0,0,0,.3)}
+/* editorial + beneficios */
+.tlx-editorial{background:#fff!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important;align-items:center}
+.tlx-editorial img{width:min(320px,78%)!important;height:auto!important;aspect-ratio:1;object-fit:cover;border-radius:50%!important;outline:3px dashed var(--fd-laranja);outline-offset:9px;margin:30px auto}
+.tlx-editorial h2{color:var(--fd-ink)}
+.tlx-editorial h2 em{color:var(--fd-laranja-forte)}
+.tlx-editorial p{color:var(--fd-muted)}
+.tlx-editorial-selos div{color:var(--fd-ink2)}
+.tlx-beneficio{background:#fff!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important}
+.tlx-beneficio strong{color:var(--fd-ink)}
+.tlx-beneficio span{color:var(--fd-muted)}
+.tlx-beneficio a{color:var(--fd-laranja-texto)}
+/* cardapio completo: cards claros, foto circular, botao laranja */
+#cardapio h2,#rastreio h2{color:var(--fd-ink)}
+#categoriasBar button{color:var(--fd-ink2)}
+#categoriasBar button.active{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+#catPill{background:var(--fd-laranja)!important}
+#produtosLista article{background:#fff!important;border-color:var(--fd-line)!important;box-shadow:var(--fd-sombra)!important}
+#produtosLista article>div:first-child{background:transparent!important;padding:24px 0 4px;display:grid;place-items:center}
+#produtosLista article img{width:156px!important;height:156px!important;border-radius:50%!important;object-fit:cover;outline:3px dashed var(--fd-laranja);outline-offset:7px}
+#produtosLista .badge-montavel{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+#produtosLista .badge-in-cart{background:var(--fd-verde)!important;color:#fff!important}
+#produtosLista article [data-add-id]{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border-color:var(--fd-laranja)!important;font-weight:850}
+#produtosLista article.card-in-cart{outline:2px solid var(--fd-verde);outline-offset:-2px}
+/* sacola / checkout / cadastro */
+#cartDrawer>div{background:#fff!important;color:var(--fd-ink)}
+#cartTotal{color:var(--fd-laranja-texto)!important}
+#locEntregaBox{background:var(--fd-bg)!important;border-color:#e8c39c!important}
+#btnUsarGPS{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border-color:var(--fd-laranja)!important}
+#btnSubmitPedido{box-shadow:0 -6px 18px rgba(255,241,230,.95),0 8px 24px rgba(255,122,26,.45)!important}
+#loginOverlay>div,#detailOverlay>div{background:#fff!important;border-color:var(--fd-line)!important;color:var(--fd-ink)}
+#detPreco{color:var(--fd-laranja-texto)!important}
+#btnDetAdicionar{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+/* baixar app + guia iPhone (funcoes intactas) */
+#tlBaixarBar{background:#fff!important;border:1px solid var(--fd-line)!important;box-shadow:var(--fd-sombra);border-radius:20px;color:var(--fd-ink)}
+#tlBaixarBar button,#tlBaixarBar a{border-radius:999px!important}
+/* rastreio / mapa (mapa intacto) */
+#rastreio{background:#fff!important}
+#codigoEntregaTxt{color:var(--fd-laranja-texto)!important}
+#btnBuscarPedido{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;border-color:var(--fd-laranja)!important}
+/* navegacao inferior */
+.nav-inferior{background:rgba(255,255,255,.96)!important;border-top:1px solid var(--fd-line)!important;box-shadow:0 -8px 28px rgba(122,58,18,.1)}
+.nav-item{color:var(--fd-muted)!important}
+.nav-item.ativo{color:var(--fd-laranja-texto)!important}
+.nav-pilula{background:var(--fd-bg2)!important}
+.sacola-circulo{background:var(--fd-laranja)!important;color:var(--fd-ink)!important;box-shadow:0 10px 24px rgba(255,122,26,.45)!important}
+.sacola-circulo i{color:var(--fd-ink)!important}
+.sacola-badge{background:var(--fd-ink)!important;color:#fff!important}
+.nav-sacola .sacola-total{color:var(--fd-ink)!important}
+/* rodape pessego em colunas */
+footer{background:var(--fd-bg2)!important;color:var(--fd-ink)!important;border-top:2px dashed #e8c39c!important}
+footer #empFooter{color:var(--fd-muted)!important}
+footer #empFooter a,footer #empFooter button{color:var(--fd-laranja-texto)!important}
+.tlx-footer-brand{color:var(--fd-ink)!important}
+.tlx-footer-brand span{color:var(--fd-laranja-forte)!important}
+.tlx-footer h3{color:var(--fd-laranja-texto)!important}
+.tlx-footer p,.tlx-footer a{color:var(--fd-ink2)!important}
+.tlx-footer a{color:var(--fd-laranja-texto)!important;font-weight:800}
+.tlx-footer .tlx-wpp{background:var(--fd-laranja)!important;color:var(--fd-ink)!important}
+.tlx-footer .tlx-wpp .tl-ico{background:#fff!important}
+.fd-priv-link{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:800;color:var(--fd-laranja-texto);cursor:pointer;text-decoration:underline}
+/* ===== cadastro com consentimentos ===== */
+.fd-priv{background:var(--fd-bg);border:1.5px dashed #e8c39c;border-radius:18px;padding:14px;text-align:left;display:grid;gap:12px}
+.fd-priv h4{font-size:14px;font-weight:850;color:var(--fd-ink);margin:0}
+.fd-priv p{font-size:12.5px;line-height:1.55;color:var(--fd-muted);margin:0}
+.fd-priv-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;font-weight:700;color:var(--fd-ink);line-height:1.45;cursor:pointer}
+.fd-priv-check input{width:24px;height:24px;flex:none;margin-top:1px;accent-color:var(--fd-laranja-forte)}
+.fd-priv-linha{display:grid;gap:8px;border-top:1px dashed #e8c39c;padding-top:12px}
+.fd-priv-linha strong{font-size:13px;color:var(--fd-ink)}
+.fd-priv-btn{min-height:48px;padding:0 18px;border-radius:999px;border:1.5px solid var(--fd-laranja-forte);background:#fff;color:var(--fd-ink);font-weight:850;font-size:13.5px;cursor:pointer;justify-self:start}
+.fd-priv-btn:hover{background:var(--fd-bg2)}
+.fd-priv-status{font-size:12.5px;font-weight:700;line-height:1.5;color:var(--fd-muted)}
+.fd-priv-status.ok{color:var(--fd-verde)}
+.fd-priv-acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fd-ler-termos{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:850;color:var(--fd-laranja-texto);cursor:pointer;text-decoration:underline}
+.fd-recusar{min-height:48px;padding:0 18px;border-radius:999px;border:1.5px solid var(--fd-muted);background:#fff;color:var(--fd-ink);font-weight:850;font-size:13.5px;cursor:pointer}
+.fd-recusa-msg{background:#fff;border:1.5px solid var(--fd-erro);border-radius:14px;padding:12px;font-size:13px;line-height:1.55;color:var(--fd-ink)}
+.fd-recusa-msg a{color:var(--fd-laranja-texto);font-weight:850}
+.fd-aviso{background:#fff;border:1.5px solid var(--fd-laranja-forte);border-radius:14px;padding:12px;font-size:13px;font-weight:700;line-height:1.55;color:var(--fd-ink)}
+/* modal termos / privacidade */
+.fd-modal{position:fixed;inset:0;z-index:95;background:rgba(28,19,12,.55);display:none;align-items:center;justify-content:center;padding:16px}
+.fd-modal.aberto{display:flex}
+.fd-modal-card{background:#fff;color:var(--fd-ink);border-radius:24px;max-width:34rem;width:100%;max-height:calc(100dvh - 2rem);overflow-y:auto;padding:24px;box-shadow:0 24px 60px rgba(28,19,12,.35)}
+.fd-modal-card h3{font-size:20px;font-weight:850;letter-spacing:-.02em;margin:0 40px 4px 0}
+.fd-modal-card h4{font-size:14px;font-weight:850;margin:18px 0 6px;color:var(--fd-ink)}
+.fd-modal-card p,.fd-modal-card li{font-size:13.5px;line-height:1.65;color:var(--fd-ink2)}
+.fd-modal-card ul{padding-left:20px;margin:6px 0;display:grid;gap:4px}
+.fd-modal-x{position:sticky;top:0;float:right;width:48px;height:48px;border-radius:999px;border:1.5px solid var(--fd-line);background:#fff;color:var(--fd-ink);font-size:20px;font-weight:850;cursor:pointer}
+.fd-modal-fechar{width:100%;min-height:52px;border-radius:999px;border:0;background:var(--fd-laranja);color:var(--fd-ink);font-weight:850;font-size:15px;cursor:pointer;margin-top:20px}
+.fd-modal-btn{width:100%;min-height:50px;border-radius:999px;border:1.5px solid var(--fd-laranja-forte);background:#fff;color:var(--fd-ink);font-weight:850;font-size:14px;cursor:pointer;margin-top:10px}
+.fd-modal-btn.perigo{border-color:var(--fd-erro);color:var(--fd-erro)}
+.fd-status-box{background:var(--fd-bg);border:1px dashed #e8c39c;border-radius:16px;padding:14px;display:grid;gap:6px}
+.fd-status-box p{margin:0}
+</style>
+<script>
+(function(){
+'use strict';
+function $(id){return document.getElementById(id)}
+/* ---------- layout: faixa de beneficios + banner jantinha ---------- */
+var main=document.querySelector('main');
+var hero=main?main.querySelector('.tlx-hero'):null;
+if(main&&hero){
+ var selos=hero.querySelector('.tlx-selos');
+ if(selos){
+  var textos=[['Feito na hora','Seu pedido entra na cozinha assim que você confirma.'],
+   ['Delivery, mesa ou retirada','Na mesa, escaneie o QR da sua mesa. No delivery, acompanhe no mapa.'],
+   ['Pagamento simples','Pix, cartão ou dinheiro no delivery. Mesa e retirada: no balcão.']];
+  Array.prototype.forEach.call(selos.children,function(item,i){
+   var ico=item.querySelector('.tl-ico');
+   item.innerHTML='';
+   if(ico)item.appendChild(ico);
+   var caixa=document.createElement('span');
+   caixa.innerHTML='<strong></strong><small></small>';
+   caixa.querySelector('strong').textContent=textos[i]?textos[i][0]:'';
+   caixa.querySelector('small').textContent=textos[i]?textos[i][1]:'';
+   item.appendChild(caixa);
+  });
+  selos.className='tlx-selos fd-beneficios-bar';
+  selos.setAttribute('aria-label','Como funciona');
+  main.insertBefore(selos,hero.nextSibling);
+ }
+ var cardapio=$('cardapio');
+ if(cardapio&&!$('fdBanner')){
+  var banner=document.createElement('section');
+  banner.id='fdBanner';banner.className='fd-banner reveal is-visible';
+  banner.setAttribute('aria-label','Jantinha montável');
+  banner.innerHTML='<div><h2>Jantinha <em>montável</em>, do seu jeito</h2>'+
+   '<p>Feijão de caldo ou tropeiro, purê ou batata, carne bovina ou frango — você monta sem acréscimo. Sem desconto inventado: é o preço da casa, na tela antes de pedir.</p>'+
+   '<div><span class="fd-banner-preco"><strong id="fdBannerPreco">R$ 30</strong><span>sem acréscimo</span></span></div>'+
+   '<button type="button" class="fd-banner-cta" id="fdBannerCta">Montar minha jantinha</button></div>'+
+   '<div class="fd-banner-foto"><img id="fdBannerFoto" alt="Jantinha Tropical" loading="lazy" /></div>';
+  main.insertBefore(banner,cardapio);
+  $('fdBannerCta').addEventListener('click',function(){
+   var montar=$('tlxMontar');
+   if(montar)montar.click();else location.hash='#cardapio';
+  });
+  function sincronizarBanner(){
+   var heroFoto=$('tlxHeroFoto'),foto=$('fdBannerFoto');
+   if(heroFoto&&foto&&heroFoto.getAttribute('src')&&foto.getAttribute('src')!==heroFoto.getAttribute('src'))
+    foto.src=heroFoto.getAttribute('src');
+   var precoHero=$('tlxHeroPrecoTxt'),preco=$('fdBannerPreco');
+   if(precoHero&&preco&&precoHero.textContent)preco.textContent=precoHero.textContent;
+  }
+  sincronizarBanner();setTimeout(sincronizarBanner,700);setTimeout(sincronizarBanner,2000);
+ }
+}
+/* ---------- consentimentos (cadastro 1a vez) ---------- */
+var VERSAO='v1-20261225';
+var CHAVE='tl_privacidade_v1';
+var PERFIL='tropical_lanches_cliente_v1';
+var escolhaLoc=null,escolhaNotif=null,checkoutPendente=false;
+function lerConsentimento(){
+ try{var c=JSON.parse(localStorage.getItem(CHAVE)||'null');
+  if(c&&c.versao===VERSAO&&c.termos===true)return c}catch(e){}
+ return null;
+}
+function gravarConsentimento(c){
+ try{localStorage.setItem(CHAVE,JSON.stringify(c))}catch(e){}
+ fundirNoPerfil();
+}
+function fundirNoPerfil(){
+ var c=lerConsentimento();if(!c)return;
+ try{var p=JSON.parse(localStorage.getItem(PERFIL)||'null');
+  if(p&&(p.nome||p.telefone)){
+   if(!p.consentimento||p.consentimento.versao!==c.versao||p.consentimento.aceitoEm!==c.aceitoEm||
+      p.consentimento.localizacao!==c.localizacao||p.consentimento.notificacoes!==c.notificacoes){
+    p.consentimento=c;p.privacidade=c;
+    localStorage.setItem(PERFIL,JSON.stringify(p));
+   }}}catch(e){}
+}
+function dataBR(iso){
+ try{return new Date(iso).toLocaleDateString('pt-BR')}catch(e){return ''}
+}
+function rotuloEscolha(v){
+ return {'permitida':'permitida ✓','negada':'negada (sem problema, não trava o pedido)',
+  'aguardando-carteiro':'permitida — os avisos começam quando a loja ativar o carteiro',
+  'indisponivel':'não disponível neste aparelho (não trava o pedido)',
+  'revogada':'revogada','nao-solicitada':'ainda não solicitada'}[v]||'ainda não solicitada';
+}
+/* modal termos/privacidade */
+var modal=document.createElement('div');
+modal.id='fdModal';modal.className='fd-modal';modal.setAttribute('role','dialog');
+modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Privacidade');
+modal.innerHTML='<div class="fd-modal-card"><button type="button" class="fd-modal-x" id="fdModalX" aria-label="Fechar">×</button><div id="fdModalCorpo"></div></div>';
+document.body.appendChild(modal);
+function fecharModal(){modal.classList.remove('aberto')}
+$('fdModalX').addEventListener('click',fecharModal);
+modal.addEventListener('click',function(e){if(e.target===modal)fecharModal()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')fecharModal()});
+var TERMOS_HTML='<h3>Termos de Privacidade</h3>'+
+ '<p>Versão '+VERSAO+' — Tropical Lanches, Bonfinópolis/GO. Texto simples, sem letra miúda escondida.</p>'+
+ '<h4>O que a gente guarda</h4><ul>'+
+ '<li>Seu <strong>nome e telefone</strong>, para identificar o pedido e falar com você se precisar.</li>'+
+ '<li>Seu <strong>endereço de entrega</strong> (só no delivery), para o motoboy chegar até você.</li>'+
+ '<li>O <strong>histórico dos seus pedidos</strong> na loja (itens, valores e status).</li></ul>'+
+ '<h4>Para que serve</h4><p>Só para fazer, entregar e acompanhar o seu pedido. A gente <strong>não vende seus dados</strong> e não usa para outra coisa.</p>'+
+ '<h4>Localização</h4><p>Só se você tocar em permitir. Serve para o motoboy traçar a rota e para você acompanhar a entrega no mapa. Se negar, o pedido segue pelo endereço escrito — nada trava.</p>'+
+ '<h4>Notificações</h4><p>Só se você permitir. Servem para avisar o status do pedido (recebido, preparo, pronto, saiu, na sua porta) e, de vez em quando, promoções da loja. Se negar, o pedido segue normal.</p>'+
+ '<h4>Quem vê</h4><p>A equipe da loja e o motoboy da sua entrega (nome, telefone e endereço, só para entregar). Os pedidos ficam guardados no sistema da loja na nuvem (Firebase), com acesso da loja.</p>'+
+ '<h4>Você manda</h4><p>Você pode revogar os avisos e a localização quando quiser na tela <strong>Privacidade</strong> (rodapé ou menu), apagar seus dados deste aparelho em “sair / apagar meus dados” no cadastro, ou pedir a exclusão pelo WhatsApp <a href="https://wa.me/5562984913598" target="_blank" rel="noopener">(62) 98491-3598</a>. Revogar não apaga pedidos já feitos, que a loja guarda como registro da venda.</p>'+
+ '<h4>Se não aceitar</h4><p>Sem o aceite, a gente não conclui o cadastro nem o pedido pelo app — porque o pedido precisa do seu nome/telefone para funcionar. Você pode fechar e pedir pelo WhatsApp, se preferir.</p>';
+function abrirTermos(){
+ $('fdModalCorpo').innerHTML=TERMOS_HTML+
+  '<button type="button" class="fd-modal-fechar" id="fdModalFechar">Entendi, voltar</button>';
+ modal.classList.add('aberto');
+ $('fdModalFechar').addEventListener('click',fecharModal);
+ $('fdModalX').focus();
+}
+function abrirPrivacidade(){
+ var c=lerConsentimento();
+ $('fdModalCorpo').innerHTML='<h3>Privacidade</h3>'+
+  '<p>Suas escolhas neste aparelho. Dá para mudar quando quiser — sem pegadinha.</p>'+
+  '<div class="fd-status-box">'+
+  '<p><strong>Termos:</strong> '+(c?('aceitos em '+dataBR(c.aceitoEm)+' (versão '+c.versao+') ✓'):'ainda não aceitos')+'</p>'+
+  '<p><strong>Localização:</strong> '+rotuloEscolha(c?c.localizacao:escolhaLoc)+'</p>'+
+  '<p><strong>Notificações:</strong> '+rotuloEscolha(c?c.notificacoes:escolhaNotif)+'</p></div>'+
+  '<h4>Notificações</h4><p>Para parar os avisos neste aparelho, toque abaixo. Você continua podendo acompanhar o pedido na tela de rastreio.</p>'+
+  '<button type="button" class="fd-modal-btn" id="fdRevogarAvisos">Revogar avisos neste aparelho</button>'+
+  '<h4>Localização</h4><p>O ponto do pedido atual dá para remover na sacola, no botão “Remover localização”. Para o aparelho parar de compartilhar de vez: no Android, Configurações → Apps → navegador/app → Permissões → Localização → Não permitir. No iPhone, Ajustes → Privacidade → Serviços de Localização → navegador/app → Nunca. Negar a localização não trava pedido nenhum: o motoboy usa o endereço escrito.</p>'+
+  '<button type="button" class="fd-modal-btn" id="fdRemoverPonto">Remover ponto do pedido atual</button>'+
+  '<h4>Termos</h4><button type="button" class="fd-modal-btn" id="fdLerTermos2">Ler os Termos de Privacidade</button>'+
+  (c?'<button type="button" class="fd-modal-btn perigo" id="fdRevogarAceite">Revogar meu aceite</button>'+
+      '<p id="fdRevogarNota" style="display:none">Revogar apaga o aceite e desliga os avisos neste aparelho. No próximo pedido, o cadastro pede o aceite de novo. Pedidos já feitos continuam no registro da loja.</p>':'')+
+  '<button type="button" class="fd-modal-fechar" id="fdModalFechar">Fechar</button>';
+ modal.classList.add('aberto');
+ $('fdModalFechar').addEventListener('click',fecharModal);
+ $('fdLerTermos2').addEventListener('click',abrirTermos);
+ $('fdRevogarAvisos').addEventListener('click',async function(){
+  this.disabled=true;this.textContent='Revogando…';
+  /* grava a escolha ANTES de desativar: sem SW ativo nada trava a revogacao */
+  escolhaNotif='revogada';
+  var atual=lerConsentimento();
+  if(atual){atual.notificacoes='revogada';gravarConsentimento(atual)}
+  pintarCadastro();
+  try{if(window.tlDesativarAvisos)await window.tlDesativarAvisos()}catch(e){}
+  abrirPrivacidade();
+  if(window.showToast)showToast('Avisos revogados neste aparelho.');
+ });
+ $('fdRemoverPonto').addEventListener('click',function(){
+  var btn=$('btnRemoverPonto');
+  fecharModal();
+  if(btn){btn.click();if(window.abrirCarrinho)abrirCarrinho()}
+  else if(window.showToast)showToast('Nenhum ponto anexado agora.');
+ });
+ var rev=$('fdRevogarAceite');
+ if(rev)rev.addEventListener('click',async function(){
+  var nota=$('fdRevogarNota');
+  if(this.getAttribute('data-confirmar')!=='1'){
+   this.setAttribute('data-confirmar','1');
+   this.textContent='Toque de novo para confirmar a revogação';
+   if(nota)nota.style.display='block';
+   return;
+  }
+  this.disabled=true;this.textContent='Revogando…';
+  /* apaga o consentimento ANTES de desativar os avisos (feedback sempre) */
+  try{localStorage.removeItem(CHAVE)}catch(e){}
+  try{var p=JSON.parse(localStorage.getItem(PERFIL)||'null');
+   if(p){delete p.consentimento;delete p.privacidade;localStorage.setItem(PERFIL,JSON.stringify(p))}}catch(e){}
+  escolhaLoc=null;escolhaNotif=null;
+  pintarCadastro();
+  try{if(window.tlDesativarAvisos)await window.tlDesativarAvisos()}catch(e){}
+  pintarCadastro();fecharModal();
+  if(window.showToast)showToast('Aceite revogado. No próximo pedido a gente pede de novo.');
+ });
+ $('fdModalX').focus();
+}
+window.tlAbrirPrivacidade=abrirPrivacidade;
+window.tlAbrirTermos=abrirTermos;
+/* secao de consentimento dentro do cadastro */
+var form=$('loginForm');
+function statusEl(id,texto,ok){
+ var el=$(id);if(!el)return;
+ el.textContent=texto;el.classList.toggle('ok',!!ok);
+}
+function pintarCadastro(){
+ var c=lerConsentimento();
+ var check=$('fdAceiteTermos');if(!check)return;
+ if(c){
+  check.checked=true;check.disabled=true;
+  statusEl('fdAceiteStatus','Você já aceitou em '+dataBR(c.aceitoEm)+' (versão '+c.versao+'). Não precisa aceitar de novo.',true);
+  var recusar=$('fdRecusarTermos');if(recusar)recusar.style.display='none';
+  if(!escolhaLoc)escolhaLoc=c.localizacao;
+  if(!escolhaNotif)escolhaNotif=c.notificacoes;
+ }else{
+  check.checked=false;check.disabled=false;
+  var recusar2=$('fdRecusarTermos');if(recusar2)recusar2.style.display='';
+  statusEl('fdAceiteStatus','O aceite é obrigatório para concluir o cadastro e o pedido.',false);
+ }
+ statusEl('fdLocStatus','Localização: '+rotuloEscolha(escolhaLoc),escolhaLoc==='permitida');
+ statusEl('fdNotifStatus','Notificações: '+rotuloEscolha(escolhaNotif),
+  escolhaNotif==='permitida'||escolhaNotif==='aguardando-carteiro');
+}
+if(form&&!$('fdPriv')){
+ var sec=document.createElement('div');
+ sec.className='fd-priv';sec.id='fdPriv';
+ sec.innerHTML='<h4>Privacidade e permissões</h4>'+
+  '<p>Seu nome, telefone e endereço servem só para o pedido e a entrega. A localização (se você permitir) ajuda o motoboy a chegar e você a acompanhar no mapa. As notificações (se permitir) avisam o status do pedido e promoções. Dá para revogar depois na tela Privacidade.</p>'+
+  '<div class="fd-aviso" id="fdAvisoCadastro" style="display:none"></div>'+
+  '<label class="fd-priv-check"><input type="checkbox" id="fdAceiteTermos" />'+
+  '<span>Li e aceito os Termos de Privacidade (versão '+VERSAO+').</span></label>'+
+  '<p class="fd-priv-status" id="fdAceiteStatus" role="status"></p>'+
+  '<div class="fd-priv-acoes"><button type="button" class="fd-ler-termos" id="fdLerTermos">Ler os termos</button>'+
+  '<button type="button" class="fd-recusar" id="fdRecusarTermos">Não aceito</button></div>'+
+  '<div class="fd-recusa-msg" id="fdRecusaMsg" style="display:none">Sem o aceite, a gente não conclui o cadastro nem o pedido pelo app, porque o pedido precisa do seu nome e telefone para funcionar — e nada fica salvo. Se preferir, feche esta tela e peça pelo WhatsApp <a href="https://wa.me/5562984913598" target="_blank" rel="noopener">(62) 98491-3598</a>. Se mudar de ideia, é só marcar a caixinha acima.</div>'+
+  '<div class="fd-priv-linha"><strong>Localização (opcional)</strong>'+
+  '<p>Permita para o motoboy traçar a rota até você. Se negar, sem problema: o pedido segue pelo endereço que você escrever.</p>'+
+  '<button type="button" class="fd-priv-btn" id="fdBtnLocalizacao">Permitir localização</button>'+
+  '<p class="fd-priv-status" id="fdLocStatus" role="status"></p></div>'+
+  '<div class="fd-priv-linha"><strong>Notificações (opcional)</strong>'+
+  '<p>Permita para saber quando o pedido for recebido, ficar pronto e sair para entrega — e receber promoções de vez em quando. Se negar, o pedido segue normal e você acompanha na tela de rastreio.</p>'+
+  '<button type="button" class="fd-priv-btn" id="fdBtnAvisos">Permitir notificações</button>'+
+  '<p class="fd-priv-status" id="fdNotifStatus" role="status"></p></div>';
+ var erro=$('loginErro');
+ if(erro&&erro.parentNode===form)form.insertBefore(sec,erro);
+ else form.appendChild(sec);
+ $('fdLerTermos').addEventListener('click',abrirTermos);
+ $('fdRecusarTermos').addEventListener('click',function(){
+  var check=$('fdAceiteTermos');if(check&&!check.disabled)check.checked=false;
+  var msg=$('fdRecusaMsg');msg.style.display='block';
+  msg.scrollIntoView({block:'nearest'});
+ });
+ $('fdAceiteTermos').addEventListener('change',function(){
+  if(this.checked)$('fdRecusaMsg').style.display='none';
+ });
+ $('fdBtnLocalizacao').addEventListener('click',function(){
+  var btn=this;btn.disabled=true;
+  statusEl('fdLocStatus','Pedindo a permissão ao aparelho…',false);
+  if(!navigator.geolocation){
+   escolhaLoc='indisponivel';btn.disabled=false;pintarCadastro();return;
+  }
+  navigator.geolocation.getCurrentPosition(function(){
+   escolhaLoc='permitida';btn.disabled=false;
+   var c=lerConsentimento();
+   if(c){c.localizacao='permitida';gravarConsentimento(c)}
+   pintarCadastro();
+   statusEl('fdLocStatus','Localização permitida ✓ Na entrega, o botão “Usar minha localização atual” anexa o ponto sem pedir de novo.',true);
+  },function(erroGeo){
+   escolhaLoc=(erroGeo&&erroGeo.code===1)?'negada':'indisponivel';btn.disabled=false;
+   var c=lerConsentimento();
+   if(c){c.localizacao=escolhaLoc;gravarConsentimento(c)}
+   pintarCadastro();
+   statusEl('fdLocStatus',escolhaLoc==='negada'
+    ?'Localização negada. Sem problema: o pedido segue pelo endereço escrito e nada trava.'
+    :'Não consegui pegar o GPS agora. Sem problema: o pedido segue pelo endereço escrito.',false);
+  },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+ });
+ $('fdBtnAvisos').addEventListener('click',async function(){
+  var btn=this;btn.disabled=true;
+  statusEl('fdNotifStatus','Pedindo a permissão ao aparelho…',false);
+  function concluir(escolha,texto,ok){
+   escolhaNotif=escolha;btn.disabled=false;
+   var c=lerConsentimento();
+   if(c){c.notificacoes=escolha;gravarConsentimento(c)}
+   pintarCadastro();
+   if(texto)statusEl('fdNotifStatus',texto,ok);
+  }
+  try{
+   if(window.tlPushEstado&&window.tlPushEstado()==='ativado'){
+    concluir('permitida','Notificações já ativadas neste aparelho ✓',true);return;
+   }
+   var nome=($('loginNome')||{}).value||'',tel=($('loginTel')||{}).value||'';
+   if(window.tlAtivarAvisos){
+    var r=await window.tlAtivarAvisos(nome,tel);
+    if(r&&r.ok){concluir('permitida','Notificações permitidas ✓ Você vai saber do status do pedido.',true);return}
+    var motivo=(r&&r.motivo)||'';
+    if(/Permissão negada/i.test(motivo)){
+     concluir('negada','Notificações negadas. Sem problema: o pedido segue normal e você acompanha na tela de rastreio.',false);return;
+    }
+    /* carteiro ainda nao ativado / iPhone sem instalar / sem suporte:
+       pede a permissao real do aparelho, sem fingir envio */
+    if('Notification' in window&&Notification.permission==='default'){
+     var p=await Notification.requestPermission();
+     if(p==='granted'){concluir('aguardando-carteiro','Permissão concedida ✓ '+motivo,true);return}
+     concluir('negada','Notificações negadas. Sem problema: o pedido segue normal e você acompanha na tela de rastreio.',false);return;
+    }
+    if('Notification' in window&&Notification.permission==='granted'){
+     concluir('aguardando-carteiro','Permissão já concedida ✓ '+motivo,true);return;
+    }
+    if('Notification' in window&&Notification.permission==='denied'){
+     concluir('negada','Notificações negadas neste aparelho. Sem problema: o pedido segue normal e você acompanha na tela de rastreio.',false);return;
+    }
+    concluir('indisponivel',motivo+' Sem problema: o pedido segue normal.',false);return;
+   }
+   concluir('indisponivel','Avisos não disponíveis agora. Sem problema: o pedido segue normal.',false);
+  }catch(e){
+   concluir('indisponivel','Não consegui pedir a permissão agora. Sem problema: o pedido segue normal.',false);
+  }
+ });
+ pintarCadastro();
+}
+/* apagar dados = revogar tambem o aceite deste aparelho */
+var sair=$('btnSairConta');
+if(sair)sair.addEventListener('click',function(){
+ try{localStorage.removeItem(CHAVE)}catch(e){}
+ escolhaLoc=null;escolhaNotif=null;
+ setTimeout(function(){
+  var check=$('fdAceiteTermos');
+  if(check){check.checked=false;check.disabled=false}
+  var recusar=$('fdRecusarTermos');if(recusar)recusar.style.display='';
+  pintarCadastro();
+ },120);
+});
+/* concluir cadastro: sem aceite nao conclui (explicacao visivel) */
+document.addEventListener('submit',function(e){
+ if(!e.target||e.target.id!=='loginForm')return;
+ var c=lerConsentimento();
+ if(c){fundirNoPerfil();return}
+ var check=$('fdAceiteTermos');
+ if(check&&check.checked){
+  gravarConsentimento({versao:VERSAO,termos:true,aceitoEm:new Date().toISOString(),
+   localizacao:escolhaLoc||'nao-solicitada',notificacoes:escolhaNotif||'nao-solicitada'});
+  setTimeout(fundirNoPerfil,50);setTimeout(fundirNoPerfil,900);
+  if(checkoutPendente){
+   checkoutPendente=false;
+   setTimeout(function(){
+    if(window.abrirCarrinho)abrirCarrinho();
+    if(window.showToast)showToast('Cadastro pronto ✓ Confira a sacola e toque em Finalizar Pedido.');
+   },950);
+  }
+  return;
+ }
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ var msg=$('fdRecusaMsg');if(msg)msg.style.display='block';
+ var erro=$('loginErro');
+ if(erro){erro.textContent='Para concluir o cadastro, marque que você aceita os Termos de Privacidade — ou toque em “Não aceito” para ver as opções.';
+  erro.classList.remove('hidden')}
+ if(check){check.scrollIntoView({block:'center'});check.focus()}
+},true);
+/* finalizar pedido: 1a vez pede cadastro + aceite antes de concluir */
+document.addEventListener('submit',function(e){
+ if(!e.target||e.target.id!=='checkoutForm')return;
+ if(lerConsentimento()){fundirNoPerfil();return}
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ checkoutPendente=true;
+ var nome=($('cliNome')||{}).value||'',tel=($('cliTel')||{}).value||'',
+     end=($('cliEndereco')||{}).value||'';
+ if(window.abrirLogin){
+  abrirLogin({nome:nome,telefone:tel,
+   endereco:{rua:end,numero:'',bairro:'',complemento:'',referencia:''}});
+ }
+ var aviso=$('fdAvisoCadastro');
+ if(aviso){aviso.textContent='Quase lá: para concluir o pedido, confirme seu cadastro e aceite os Termos de Privacidade. Suas escolhas de localização e notificações são opcionais e não travam o pedido.';
+  aviso.style.display='block'}
+ var erro=$('loginErro');
+ if(erro){erro.textContent='Falta o aceite dos Termos de Privacidade para concluir o pedido.';
+  erro.classList.remove('hidden')}
+ setTimeout(function(){
+  var check=$('fdAceiteTermos');
+  if(check){check.scrollIntoView({block:'center'});check.focus()}
+ },220);
+},true);
+/* consentimento junto do pedido (sobe para o Firestore com o pedido) */
+try{
+ if(typeof TropicalCore!=='undefined'&&TropicalCore.saveDB&&!TropicalCore.__fdWrap){
+  var saveAnterior=TropicalCore.saveDB;
+  TropicalCore.saveDB=function(db,opts){
+   try{
+    if(opts&&opts.tipo==='NOVO_PEDIDO'){
+     var c=lerConsentimento();
+     var p=(db.pedidos||[]).find(function(x){return String(x.id)===String(opts.pedidoId)});
+     if(p&&c){p.consentimento=c;p.privacidade=c}
+    }
+   }catch(e){}
+   return saveAnterior.apply(this,arguments);
+  };
+  TropicalCore.__fdWrap=true;
+ }
+}catch(e){}
+/* rodape + menu: tela Privacidade acessivel depois */
+var rodape=document.querySelector('.tlx-footer');
+if(rodape&&!$('fdPrivRodape')){
+ var col=rodape.children[rodape.children.length-1]||rodape;
+ var p=document.createElement('p');
+ p.innerHTML='<button type="button" class="fd-priv-link" id="fdPrivRodape">Privacidade e permissões</button>';
+ col.appendChild(p);
+ $('fdPrivRodape').addEventListener('click',abrirPrivacidade);
+}
+var menu=$('originMenu');
+var painelMenu=menu?menu.querySelector('.origin-menu-panel'):null;
+if(painelMenu&&!$('fdPrivMenu')){
+ var item=document.createElement('button');
+ item.type='button';item.id='fdPrivMenu';
+ item.className='w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-left';
+ item.innerHTML='<i class="fa-solid fa-shield-halved w-4" style="color:var(--fd-laranja-texto)"></i> Privacidade';
+ item.addEventListener('click',function(){
+  menu.classList.remove('open');abrirPrivacidade();
+ });
+ painelMenu.appendChild(item);
+}
+fundirNoPerfil();
+setInterval(function(){fundirNoPerfil()},2500);
+/* reabrir o cadastro repinta o estado do aceite (ja aceitou = travado) */
+var overlayCadastro=$('loginOverlay');
+if(overlayCadastro&&window.MutationObserver){
+ new MutationObserver(function(){
+  if(!overlayCadastro.classList.contains('hidden'))pintarCadastro();
+ }).observe(overlayCadastro,{attributes:true,attributeFilter:['class']});
+}
+})();
+</script>
+<!-- FOODDASH-20261225:fim-cliente -->
+<!-- FOODDASH-20261225:fim -->
 </body>
 </html>
