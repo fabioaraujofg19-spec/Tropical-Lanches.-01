@@ -9024,8 +9024,8 @@ YCYI1KrYz2inx2fnI2pBdmUa+aU=
         else {
           c1 = new Chart(document.getElementById('chartStatus'), {
             type: 'doughnut',
-            data: { labels: STATUS_FLOW, datasets: [{ data: dadosStatus, backgroundColor: ['#c9932f', '#3b82f6', '#5f8f74', '#c07a3e', '#6b5a4c'], borderWidth: 0 }] },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8a7a6a', font: { size: 11 } } } } }
+            data: { labels: STATUS_FLOW, datasets: [{ data: dadosStatus, backgroundColor: ['#f59e0b', '#2563eb', '#16a34a', '#ea580c', '#9333ea', '#dc2626'], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#262626', font: { size: 11 } } } } }
           });
         }
         // Categorias reais a partir dos itens vendidos (sem divisão inventada).
@@ -9043,7 +9043,7 @@ YCYI1KrYz2inx2fnI2pBdmUa+aU=
         else {
           c2 = new Chart(document.getElementById('chartCat'), {
             type: 'bar',
-            data: { labels: labelsCat, datasets: [{ label: 'R$', data: dadosCat, backgroundColor: '#c07a3e', borderRadius: 6 }] },
+            data: { labels: labelsCat, datasets: [{ label: 'R$', data: dadosCat, backgroundColor: ['#ea580c','#16a34a','#2563eb','#9333ea','#dc2626','#f59e0b','#0891b2','#db2777'], borderRadius: 6 }] },
             options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#716154' } }, y: { ticks: { color: '#716154' } } } }
           });
         }
@@ -13025,5 +13025,218 @@ C.resumoDia=resumoDia;C.itensFotoRepetida=itensFotoRepetida;C.escalar=escalar;C.
   }
 </style>
 <!-- UIUX-20261226:fim (adm) -->
+
+<!-- CLEAN-20261226:inicio (adm) -->
+<style>:root{--fd-bg:#f7f7f8;--fd-bg2:#ffffff;--fd-ink:#171717;--fd-ink2:#3f3f46;--fd-laranja:#c2410c;--fd-laranja-forte:#c2410c;--fd-line:#e4e4e7;--c-bg:#f7f7f8;--c-ink:#171717;--bg:#f7f7f8;--surface:#ffffff;--surface-hover:#f4f4f5;--text:#171717;--muted:#52525b;--border:#e4e4e7;--border-strong:#d4d4d8;--accent:#c2410c;--accent-hover:#9a3412}html,body{background:#f7f7f8!important;color:#171717!important}main,header{background:transparent}.clean-card{background:#fff!important;border:1px solid #e4e4e7!important;box-shadow:0 1px 3px rgba(0,0,0,.06)!important;color:#171717}[class*="text-[#8a7a6a]"],[class*="text-[#716154]"]{color:#52525b!important}i.fa-solid,i.fa-brands,i.fa-regular{color:#262626}.active i,.active>i,[aria-pressed="true"] i,[aria-selected="true"] i,[aria-checked="true"] i,.selected i,.selecionado i{color:#fff}.btn-accent{background:#c2410c!important;color:#fff!important;border:1px solid #c2410c!important;font-weight:800}.btn-accent i{color:#fff!important}.btn-accent:hover{background:#9a3412!important;color:#fff!important}.btn-outline{background:#fff!important;color:#171717!important;border:1px solid #d4d4d8!important}.btn-outline i{color:#262626!important}.btn-outline:active,.btn-outline.active{background:#171717!important;color:#fff!important}.btn-outline:active i,.btn-outline.active i{color:#fff!important}.btn-confirmed{background:#15803d!important;color:#fff!important;border:1px solid #15803d!important;border-radius:999px!important;padding:5px 14px!important;font-size:13px!important;font-weight:800;min-height:40px!important;box-shadow:none!important}.btn-confirmed i{color:#fff!important}.tl-fechar-x,.fd-modal-fechar,.tl-x-pequeno{position:relative!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;border-radius:999px!important;background:#dc2626!important;color:#fff!important;border:0!important;display:inline-grid!important;place-items:center!important;font-size:15px!important;font-weight:900;line-height:1;padding:0!important;box-shadow:0 2px 8px rgba(220,38,38,.35)}.tl-fechar-x::after,.fd-modal-fechar::after,.tl-x-pequeno::after{content:"";position:absolute;inset:-7px;border-radius:999px}.tl-fechar-x i,.fd-modal-fechar i,.tl-x-pequeno i{color:#fff!important}.toggle-check{width:54px!important;height:30px!important;min-height:30px!important;background:#e4e4e7!important;border:2px solid #a1a1aa!important}.toggle-check:checked{background:#16a34a!important;border-color:#15803d!important}.toggle-check:checked::after{color:#15803d!important}.switch-visivel.on{background:#16a34a!important;color:#fff!important}.switch-visivel:not(.on){background:#e4e4e7!important;color:#3f3f46!important}#categoriasBar button{background:#fff!important;color:#262626!important;border:1px solid #d4d4d8!important}#categoriasBar button i{color:#262626!important}#categoriasBar button.active{background:#c2410c!important;color:#fff!important;border-color:#c2410c!important}#categoriasBar button.active i{color:#fff!important}#catPill{display:none!important}.tl-baixar-btn{background:#fff!important;color:#171717!important;border:1.5px solid #171717!important}.tl-baixar-btn .tl-ico-app{width:22px;height:22px;flex:none;color:#171717}.tl-baixar-btn:active,.tl-baixar-btn:hover{background:#171717!important;color:#fff!important}.tl-baixar-btn:active .tl-ico-app,.tl-baixar-btn:hover .tl-ico-app{color:#fff}.tl-baixar-btn.android:active .tl-ico-app,.tl-baixar-btn.android:hover .tl-ico-app{color:#3ddc84}:focus-visible{outline:3px solid #2563eb!important;outline-offset:2px}@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}#navAdm{background:#fff!important;border-right:1px solid #e4e4e7!important;border-bottom:1px solid #e4e4e7!important;color:#171717!important}#navAdm .nav-btn{display:none!important}#navAdm .nav-btn[data-tab="cozinha"]{display:flex!important;background:#fff!important;color:#171717!important;border:1px solid #d4d4d8!important;border-radius:12px;min-height:48px;font-weight:800}#navAdm .nav-btn[data-tab="cozinha"].active{background:#c2410c!important;color:#fff!important;border-color:#c2410c!important}#navAdm .nav-btn[data-tab="cozinha"] i{color:#262626!important}#navAdm .nav-btn[data-tab="cozinha"].active i{color:#fff!important}#kdsCount,#badgePedidosNovo{background:#dc2626!important;color:#fff!important}#tlBtnMenuAdm{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 14px;border-radius:12px;border:1.5px solid #171717;background:#fff;color:#171717;font-weight:800;cursor:pointer;position:relative}#tlBtnMenuAdm i{color:#171717}#tlBtnMenuAdm .tl-menu-badge{background:#dc2626;color:#fff;border-radius:999px;min-width:22px;height:22px;display:none;place-items:center;font-size:12px;padding:0 6px}#tlDrawerAdm{position:fixed;inset:0;z-index:90;display:none}#tlDrawerAdm.aberto{display:block}#tlDrawerAdm .tl-drawer-fundo{position:absolute;inset:0;background:rgba(0,0,0,.45)}#tlDrawerAdm .tl-drawer-painel{position:absolute;top:0;left:0;height:100dvh;width:min(320px,88vw);background:#fff;padding:16px;overflow:auto;box-shadow:4px 0 24px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:6px}#tlDrawerAdm .tl-drawer-item{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 12px;border:0;border-bottom:1px solid #f0f0f1;background:#fff;color:#171717;font-size:15px;font-weight:650;text-align:left;cursor:pointer}#tlDrawerAdm .tl-drawer-item i{width:22px;text-align:center;color:#262626}#tlDrawerAdm .tl-drawer-item.ativo{background:#fff7ed;color:#9a3412;border-radius:12px}#tlDrawerAdm .tl-drawer-item.ativo i{color:#ea580c}#tlDrawerAdm .tl-drawer-item.sair{color:#dc2626;margin-top:auto}#tlDrawerAdm .tl-drawer-item.sair i{color:#dc2626}#tlDrawerAdm .badge-novo{display:inline-grid!important;place-items:center;background:#dc2626!important;color:#fff!important;border-radius:999px;min-width:22px;height:22px;font-size:12px;margin-left:auto;padding:0 6px}#mesasGrid button{background:#fff!important;color:#171717!important;border:1.5px solid #d4d4d8!important;border-radius:999px!important;width:48px;height:48px;font-weight:800}#mesasGrid button.tl-mesa-sel{background:#16a34a!important;color:#fff!important;border-color:#15803d!important;box-shadow:0 4px 14px rgba(22,163,74,.4)}#tab-dashboard .clean-card{background:#fff!important}body .tl-baixar-bar .tl-baixar-btn,body .tl-baixar-btn.android,body .tl-baixar-btn.iphone{background:#fff!important;color:#171717!important;border:1.5px solid #171717!important}body .tl-baixar-btn .tl-ico-app{color:#171717!important}body .tl-baixar-btn:active,body .tl-baixar-btn:hover{background:#171717!important;color:#fff!important}body .tl-baixar-btn:active .tl-ico-app,body .tl-baixar-btn:hover .tl-ico-app{color:#fff!important}[class*="ico"],[class*="icon-box"],.tl-cons-kpi i{background:#f4f4f5!important;color:#262626!important}button[style*="background:#ff"],button[style*="background: #ff"]{color:#fff!important}#tlBaixarAndroid,#tlBaixarIPhone{background:#fff!important;color:#171717!important;border:1.5px solid #171717!important}#tlBaixarAndroid:active,#tlBaixarIPhone:active,#tlBaixarAndroid:hover,#tlBaixarIPhone:hover{background:#171717!important;color:#fff!important}</style>
+<script>(function(){'use strict';function marcarX(){document.querySelectorAll('button').forEach(function(b){var t=(b.textContent||'').trim();if(/^[✕×xX✖]$/.test(t))b.classList.add('tl-x-pequeno');});}marcarX();new MutationObserver(marcarX).observe(document.body,{childList:true,subtree:true});var ICO_ANDROID='<svg class="tl-ico-app" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l1.6 2.2M17 4l-1.6 2.2"/><path d="M5 10a7 7 0 0 1 14 0v1H5z" fill="currentColor" stroke="none"/><circle cx="9.2" cy="8.6" r="1" fill="#fff" stroke="none"/><circle cx="14.8" cy="8.6" r="1" fill="#fff" stroke="none"/><path d="M5 12.5h14V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19z"/><path d="M2.8 12.5v5M21.2 12.5v5M9 20.5v2M15 20.5v2"/></svg>';var ICO_IOS='<svg class="tl-ico-app" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.9-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.7 2.5 3 2.4 1.2 0 1.6-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.7zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z"/></svg>';function iconesBaixar(){var a=document.getElementById('tlBaixarAndroid'),i=document.getElementById('tlBaixarIPhone');if(a&&!a.querySelector('.tl-ico-app')){a.classList.add('android');a.innerHTML=ICO_ANDROID+'<span>Baixar app Android</span>';}if(i&&!i.querySelector('.tl-ico-app')){i.classList.add('iphone');i.innerHTML=ICO_IOS+'<span>Baixar app iPhone</span>';}}iconesBaixar();new MutationObserver(iconesBaixar).observe(document.body,{childList:true,subtree:true});})();</script>
+
+<script>
+(function(){'use strict';
+/* ===== Menu ADM: so Cozinha visivel; resto no drawer ===== */
+function montarMenu(){
+ var nav=document.getElementById('navAdm');
+ if(!nav||document.getElementById('tlBtnMenuAdm'))return;
+ var btn=document.createElement('button');btn.type='button';btn.id='tlBtnMenuAdm';
+ btn.setAttribute('aria-haspopup','true');btn.setAttribute('aria-expanded','false');
+ btn.setAttribute('aria-controls','tlDrawerAdm');
+ btn.innerHTML='<i class="fa-solid fa-bars" aria-hidden="true"></i> Menu '+
+  '<span class="tl-menu-badge" id="tlMenuBadge">0</span>';
+ nav.appendChild(btn);
+ var drawer=document.createElement('div');drawer.id='tlDrawerAdm';
+ drawer.setAttribute('role','dialog');drawer.setAttribute('aria-modal','true');
+ drawer.setAttribute('aria-label','Menu do painel');
+ drawer.innerHTML='<div class="tl-drawer-fundo"></div>'+
+  '<div class="tl-drawer-painel"><div style="display:flex;justify-content:space-between;align-items:center">'+
+  '<b style="font-size:16px">Menu</b>'+
+  '<button type="button" class="tl-fechar-x" id="tlDrawerFechar" aria-label="Fechar menu">✕</button></div>'+
+  '<div id="tlDrawerItens"></div></div>';
+ document.body.appendChild(drawer);
+ function itensOriginais(){
+  return Array.prototype.slice.call(nav.querySelectorAll('.nav-btn'))
+   .filter(function(b){return b.dataset.tab!=='cozinha'});}
+ function pintarDrawer(){
+  var caixa=document.getElementById('tlDrawerItens');caixa.innerHTML='';
+  itensOriginais().forEach(function(orig){
+   var b=document.createElement('button');b.type='button';
+   b.className='tl-drawer-item'+(orig.classList.contains('active')?' ativo':'')+
+    (orig.id==='btnSairAdm'?' sair':'');
+   b.innerHTML=orig.innerHTML;
+   if(orig.dataset.tab)b.dataset.tab=orig.dataset.tab;
+   b.addEventListener('click',function(){fechar();orig.click();});
+   caixa.appendChild(b);});
+  sincronizarBadge();}
+ function sincronizarBadge(){
+  var total=0;
+  ['kdsCount','badgePedidosNovo'].forEach(function(id){
+   var el=document.getElementById(id);
+   if(el)total=Math.max(total,parseInt(el.textContent,10)||0);});
+  var bd=document.getElementById('tlMenuBadge');
+  if(bd&&bd.textContent!=String(total)){bd.textContent=total;
+   bd.style.display=total>0?'inline-grid':'none';}
+  var rot='Abrir menu do painel'+(total>0?('. '+total+' pedido(s) novo(s)'):'');
+  if(btn.getAttribute('aria-label')!==rot)btn.setAttribute('aria-label',rot);
+ }
+ function abrir(){pintarDrawer();drawer.classList.add('aberto');
+  btn.setAttribute('aria-expanded','true');
+  var f=document.getElementById('tlDrawerFechar');if(f)f.focus();}
+ function fechar(){drawer.classList.remove('aberto');
+  btn.setAttribute('aria-expanded','false');btn.focus();}
+ btn.addEventListener('click',abrir);
+ drawer.querySelector('.tl-drawer-fundo').addEventListener('click',fechar);
+ document.getElementById('tlDrawerFechar').addEventListener('click',fechar);
+ document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&drawer.classList.contains('aberto'))fechar();});
+ sincronizarBadge();
+ new MutationObserver(sincronizarBadge).observe(nav,
+  {childList:true,subtree:true,characterData:true});
+ setInterval(sincronizarBadge,4000);
+ window.__tlAbrirMenuAdm=abrir;
+}
+/* ===== QR Mesas: mesa selecionada verde ===== */
+function pintarMesas(){
+ var num=document.getElementById('mesaNum');
+ var sel=num?String(parseInt(num.value,10)||1):'1';
+ document.querySelectorAll('#mesasGrid button[data-mesa]').forEach(function(b){
+  var on=b.dataset.mesa===sel;
+  b.classList.toggle('tl-mesa-sel',on);
+  b.setAttribute('aria-pressed',on?'true':'false');});
+}
+function vigiarMesas(){
+ var g=document.getElementById('mesasGrid');if(!g)return;
+ pintarMesas();
+ new MutationObserver(pintarMesas).observe(g,{childList:true});
+ g.addEventListener('click',function(){setTimeout(pintarMesas,60);});
+ var num=document.getElementById('mesaNum');
+ if(num)num.addEventListener('input',pintarMesas);
+ setInterval(pintarMesas,3000);
+}
+function iniciar(){montarMenu();vigiarMesas();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
+else iniciar();
+setTimeout(iniciar,1200);setTimeout(iniciar,3000);
+})();
+</script>
+
+<script>
+(function(){'use strict';
+/* ===== Aviso automatico ao abrir a loja (26/12/2026) =====
+   Transicao fechado->aberto (manual ou horario, com ADM aberto):
+   1 aviso via carteiro existente (/enviar, chave do dono so no
+   aparelho). Anti-spam: trava de 2h entre avisos automaticos.
+   Sem chave/aparelhos: nao envia, avisa no ADM, nao quebra abertura. */
+var CFG_KEY='tl_aviso_abertura_cfg_v1', ULT_KEY='tl_aviso_abertura_ultimo_v1';
+var PADRAO='Estamos abertos! 🍔 Faça seu pedido na Tropical Lanches.';
+function cfg(){try{return Object.assign({ativo:true,texto:PADRAO},
+ JSON.parse(localStorage.getItem(CFG_KEY)||'{}'))}catch(_){return{ativo:true,texto:PADRAO}}}
+function salvarCfg(c){try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(_){}}
+function estadoAberta(){
+ try{var e=((typeof TropicalCore!=='undefined'&&TropicalCore.loadDB().empresa))||{};
+  if(e.lojaAbertaManual===true)return true;
+  if(e.lojaAbertaManual===false)return false;
+  var hs=e.horariosSemana;
+  if(Array.isArray(hs)&&hs.length===7){
+   var agora=new Date(),d=hs[agora.getDay()];
+   if(!d||d.fechado)return false;
+   var min=function(v){var p=String(v||'').split(':');
+    return (+p[0])*60+(+p[1]||0)};
+   if(!/^\d{1,2}:\d{2}$/.test(d.abre||'')||!/^\d{1,2}:\d{2}$/.test(d.fecha||''))return null;
+   var t=agora.getHours()*60+agora.getMinutes(),a=min(d.abre),f=min(d.fecha);
+   return f>a?(t>=a&&t<f):(t>=a||t<f);}
+  return null;}catch(_){return null}}
+function msgCard(t){var el=document.getElementById('tlAutoAberturaMsg');
+ if(el)el.textContent=t;}
+var disparando=false;
+async function disparar(motivo){
+ if(disparando)return 'em-andamento';
+ disparando=true;
+ try{return await dispararInterno(motivo)}finally{disparando=false}
+}
+async function dispararInterno(motivo){
+ var c=cfg();
+ if(!c.ativo){msgCard('Aviso automático desligado — nada enviado.');return 'desligado'}
+ var ult=Number(localStorage.getItem(ULT_KEY)||0);
+ if(Date.now()-ult<2*60*60*1000){
+  msgCard('Anti-spam: já houve aviso de abertura nas últimas 2h — não repeti.');
+  return 'trava-2h'}
+ var chave='';try{chave=localStorage.getItem('tl_chave_carteiro')||''}catch(_){}
+ var pc=window.tlPushConfig?window.tlPushConfig():null;
+ if(!pc||!pc.carteiroUrl){msgCard('⚠️ Loja aberta, mas o carteiro não está configurado — aviso não enviado.');return 'sem-carteiro'}
+ if(!chave){msgCard('⚠️ Loja aberta, mas falta a chave do dono neste aparelho — aviso não enviado. Salve a chave em Notificações.');return 'sem-chave'}
+ try{
+  var rAp=await fetch(pc.carteiroUrl.replace(/\/$/,'')+'/aparelhos',
+   {headers:{'x-chave-adm':chave}});
+  var dAp=await rAp.json().catch(function(){return{}});
+  if(rAp.ok&&Number(dAp.total||0)===0){
+   msgCard('Loja aberta — nenhum aparelho registrado para avisar ainda.');return 'sem-aparelhos'}
+  var r=await fetch(pc.carteiroUrl.replace(/\/$/,'')+'/enviar',{method:'POST',
+   headers:{'Content-Type':'application/json','x-chave-adm':chave},
+   body:JSON.stringify({tipo:'abertura-automatica',titulo:'Estamos abertos! 🍔',
+    corpo:c.texto||PADRAO,alvo:'todos',url:'./'})});
+  var d=await r.json().catch(function(){return{}});
+  if(!r.ok)throw new Error(d.erro||('erro '+r.status));
+  try{localStorage.setItem(ULT_KEY,String(Date.now()))}catch(_){}
+  msgCard('✓ Aviso automático de abertura enviado ('+motivo+') para '+
+   (d.enfileirados||d.enviados||0)+' aparelho(s). Fica no histórico como automática.');
+  return 'enviado';
+ }catch(e){msgCard('⚠️ Loja aberta, mas o aviso falhou: '+e.message);return 'erro'}
+}
+window.__tlAvisoAbertura={disparar:disparar,cfg:cfg,estadoAberta:estadoAberta};
+var anterior=estadoAberta(); /* linha de base: abrir o ADM nao dispara */
+setInterval(function(){
+ var atual=estadoAberta();
+ if(anterior===false&&atual===true)disparar('loja abriu');
+ if(atual!==null)anterior=atual;
+},15000);
+/* Cartao de configuracao na area Notificacoes */
+function montarCard(){
+ var sec=document.getElementById('tab-notificacoes');
+ if(!sec||document.getElementById('tlAutoAberturaCard'))return;
+ var c=cfg();
+ var card=document.createElement('div');
+ card.className='clean-card tl-notif-card';card.id='tlAutoAberturaCard';
+ card.innerHTML='<h3>🔔 Aviso automático ao abrir</h3>'+
+  '<p>Quando a loja passar de <b>fechada para aberta</b> (interruptor ou horário, com o ADM aberto), os clientes com avisos ativados recebem esta mensagem pelo carteiro. No máximo <b>1 aviso a cada 2 horas</b>.</p>'+
+  '<label style="display:flex;align-items:center;gap:10px;min-height:44px">'+
+  '<input type="checkbox" id="tlAutoAberturaAtivo" class="toggle-check" role="switch" '+(c.ativo?'checked':'')+' />'+
+  '<span><b>Avisar ao abrir</b> (padrão ligado; desligue quando quiser)</span></label>'+
+  '<label>Mensagem<textarea id="tlAutoAberturaTexto" class="input-clean" rows="2" maxlength="180" style="width:100%">'+
+  String(c.texto||PADRAO).replace(/</g,'&lt;')+'</textarea></label>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+
+  '<button type="button" id="tlAutoAberturaSalvar" class="btn-elastic btn-accent px-4 py-2 text-xs">Salvar</button></div>'+
+  '<p id="tlAutoAberturaMsg" class="text-xs" role="status" style="margin-top:8px"></p>';
+ var grid=sec.querySelector('.tl-notif-grid')||sec;
+ grid.appendChild(card);
+ document.getElementById('tlAutoAberturaSalvar').addEventListener('click',function(){
+  salvarCfg({ativo:document.getElementById('tlAutoAberturaAtivo').checked,
+   texto:document.getElementById('tlAutoAberturaTexto').value.trim()||PADRAO});
+  msgCard('✓ Configuração do aviso automático salva neste aparelho.');});
+ document.getElementById('tlAutoAberturaAtivo').addEventListener('change',function(){
+  var cc=cfg();cc.ativo=this.checked;salvarCfg(cc);
+  msgCard(this.checked?'Aviso automático LIGADO.':'Aviso automático DESLIGADO.');});
+}
+montarCard();setTimeout(montarCard,1500);setTimeout(montarCard,3500);
+})();
+</script>
+
+<!-- CLEAN-20261226:fim (adm) -->
+<style id="tl-clean-contraste-20261226">/* Correcao testador independente 26/12: --fd-laranja virou #c2410c no clean; texto sobre laranja e branco (AA), nunca preto. */
+::selection{background:#c2410c!important;color:#fff!important}
+.tl-ico{background:#f4f4f5!important;color:#262626!important}
+.opcao-pill[aria-pressed="true"],.tl-modelo[aria-pressed="true"],.tl-avisos-btn.ativado,#tlAtivarSom,.tl-ativar-som,#btnCarrinho,.tlx-mesa,.tlx-cta-main,.tlx-preco-badge,.tlx-chip[aria-pressed="true"],.tlx-card-badge,.tlx-add:not(.na-sacola),.fd-banner-cta,#produtosLista .badge-montavel,#produtosLista article [data-add-id],#btnUsarGPS,#btnDetAdicionar,#btnBuscarPedido,.sacola-circulo,.tlx-footer .tlx-wpp,#motoAvatar,#motoTabs button.active,#motoTabs button[aria-selected="true"]{background:#c2410c!important;color:#fff!important;border-color:#c2410c!important}
+.tlx-cta-main *,.tlx-preco-badge *,.tlx-preco-badge span,.tlx-preco-badge strong,.tlx-mesa *,.sacola-circulo *{color:#fff!important}
+button.mse-menu-x#mseMenuFechar,.tl-fechar-x.mse-menu-x{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;background:#dc2626!important;color:#fff!important}
+.tlx-cta-main svg{stroke:#fff!important}
+.tlx-chip[aria-pressed="true"] .tl-ico{background:#fff!important;color:#171717!important}
+.tl-cons-btn{background:#c2410c!important;color:#fff!important}
+.tl-ativar-som{border-color:#9a3412!important}
+#navAdm #kdsCount{background:#dc2626!important;color:#fff!important}
+.mse-menu-x,.fd-modal-x,button[aria-label="Fechar carrinho"],button[aria-label="Fechar detalhe"]{position:relative!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;border-radius:999px!important;background:#dc2626!important;color:#fff!important;border:0!important;display:inline-grid!important;place-items:center!important;font-size:15px!important;font-weight:900;line-height:1;padding:0!important;box-shadow:0 2px 8px rgba(220,38,38,.35)}
+.mse-menu-x::after,.fd-modal-x::after,button[aria-label="Fechar carrinho"]::after,button[aria-label="Fechar detalhe"]::after{content:"";position:absolute;inset:-7px;border-radius:999px}
+button[aria-label="Fechar carrinho"] i,button[aria-label="Fechar detalhe"] i{color:#fff!important}
+.fd-modal-fechar{width:100%!important;height:auto!important;min-height:52px!important;border-radius:999px!important;background:#c2410c!important;color:#fff!important;font-size:15px!important;font-weight:850;padding:0 20px!important;box-shadow:none!important}
+.fd-modal-fechar::after{content:none!important}
+input.toggle-check:checked{background:#16a34a!important;border-color:#15803d!important}
+input.toggle-check:not(:checked){background:#e4e4e7!important;border-color:#a1a1aa!important}
+</style>
 </body>
 </html>
