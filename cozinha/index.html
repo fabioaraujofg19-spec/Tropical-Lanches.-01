@@ -3829,7 +3829,14 @@ h1,h2,h3{letter-spacing:-.015em}
           <div class="tl-imp-guia" id="impGuiaOasis">
             <h4>Teste guiado — Oásis OIA-8387 no PC Windows</h4>
             <ol>
-              <li><b>Instale o QZ Tray gratuito</b> no PC do balcão: <a href="https://qz.io/" target="_blank" rel="noopener noreferrer"><b>qz.io</b></a> → Download → Windows. Deixe ele <b>abrir com o Windows</b> e rodando na bandeja. Quando este painel pedir permissão, toque <b>Allow</b> e marque <b>lembrar</b> (Remember this decision).
+              <li><b>Instale o QZ Tray gratuito</b> no PC do balcão: <a href="https://qz.io/" target="_blank" rel="noopener noreferrer"><b>qz.io</b></a> → Download → Windows. Deixe ele <b>abrir com o Windows</b> e rodando na bandeja.
+                <br><b>Depois instale o certificado da Tropical</b> (é ele que libera o “lembrar” — sem certificado o QZ chama o painel de <i>Untrusted website</i> e desabilita o Allow ao marcar Remember):
+                <div class="flex flex-wrap gap-2 mt-2">
+                  <button type="button" id="btnBaixarInstaladorQZ" class="btn-elastic btn-accent px-4 py-2.5 text-sm">Baixar instalador do certificado (Windows)</button>
+                  <button type="button" id="btnBaixarCertQZ" class="btn-elastic btn-outline px-4 py-2.5 text-sm">Baixar só o override.crt</button>
+                </div>
+                Abra o arquivo <b>instalar-certificado-tropical-qz.bat</b> baixado (dois cliques; se o Windows avisar, “Mais informações → Executar assim mesmo” e <b>Sim</b> no pedido de administrador). Ele copia o certificado para a pasta do QZ Tray e reinicia o QZ. Manual: copie <b>override.crt</b> (nome exato) para <b>C:\Program Files\QZ Tray</b> e feche/abra o QZ Tray.
+                <br>Na próxima impressão o QZ mostra <b>Tropical Lanches</b>: marque <b>Remember this decision</b> e clique <b>Allow</b> — aí ele lembra e imprime automático sem perguntar. Se o Allow continuar apagado ao marcar lembrar, o certificado não entrou: repita o instalador. Se um dia clicou <b>Block</b> com lembrar: ícone do QZ na bandeja → <b>Advanced → Site Manager</b> → remova Tropical Lanches → imprima de novo.
                 <span class="tl-imp-estado" id="guiaEstado1" aria-live="polite"></span></li>
               <li><b>Ligue a impressora:</b> fonte na tomada, cabo <b>USB</b> no PC e papel térmico <b>58 mm</b> com a face sensível para o lado certo. No Windows (Configurações → Bluetooth e dispositivos → Impressoras), confira se ela aparece e imprima a <b>página de teste do Windows</b> (driver da caixa; se não houver, “Generic / Text Only” ou POS58).
                 <span class="tl-imp-estado" id="guiaEstado2" aria-live="polite"></span></li>
@@ -8498,6 +8505,127 @@ window.TropicalFirebase = (() => {
     function carregarScriptQZ() {
       return Promise.resolve(typeof window.qz !== 'undefined');
     }
+    /* QZ-CERT-TROPICAL-20261226: sem certificado a requisicao e anonima
+       ("Untrusted website") e o QZ DESABILITA o Allow ao marcar
+       "Remember this decision" — so da p/ permitir uma vez. Com o
+       certificado folha abaixo (assinado pela raiz Tropical instalada
+       no PC como override.crt) + assinatura SHA512 de cada chamada, o
+       QZ mostra "Tropical Lanches" e aceita Allow + lembrar.
+       HONESTO: a chave de assinatura vai embutida neste HTML publico
+       (assinatura no navegador, sem servidor). Quem abrir o codigo pode
+       extrai-la — mas ela SO serve p/ assinar impressao num PC que tenha
+       o override.crt da Tropical instalado e tenha dado Allow; nao abre
+       conta, nuvem nem dado nenhum. Trocar = gerar par novo, publicar
+       painel novo e rodar o instalador de novo no balcao. A chave da
+       RAIZ nao esta neste arquivo. */
+    const QZ_CERT_TROPICAL = `-----BEGIN CERTIFICATE-----
+MIIDdzCCAl+gAwIBAgIUZxjtXS2Ju3fuvpQTBmu8adugRtQwDQYJKoZIhvcNAQEL
+BQAwPjEZMBcGA1UECgwQVHJvcGljYWwgTGFuY2hlczEhMB8GA1UEAwwYVHJvcGlj
+YWwgTGFuY2hlcyBRWiBSb290MB4XDTI2MTIyNjEwMzIzMloXDTM2MTIyMzEwMzIz
+MlowNjEZMBcGA1UECgwQVHJvcGljYWwgTGFuY2hlczEZMBcGA1UEAwwQVHJvcGlj
+YWwgTGFuY2hlczCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAN95J3VI
+W+4P1mGIwsFez9CAY1/Ybh0U3+diFKyEh4kYSQCpxfFaKS3vAYMQgKA+PLrXfFiu
+pViCT9zlX+4+0NlTQVE4bNKf+NKnblMSXDuN4Q3wE0/ddoKszAa0/nWObTfvmfEq
+mBRh0lEWO6eRbvRDQ+eq7LmMLgTezpW50nSJOnLLXZM/x5udOgqS5jIwBL6Gfnay
+AjiR/pH7SCSeCr645GYYcDjPZ4V3bg/Y4oMzweudKhbR0Thvp4TmdFcB0E2R/w6j
+esa4u9v5DFounP15MzePs/FSy3Z0CRt3JK8xaKFJ6BtnfU1CXAcYVOcv281kiLQA
+OOnhp1sE6wazGwECAwEAAaN1MHMwDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMC
+B4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwHQYDVR0OBBYEFF50LKQfsnxlV0FxLF/x
+NzmSj65pMB8GA1UdIwQYMBaAFAt4JtD3CNHbcARWyh+/YA/O3Bg5MA0GCSqGSIb3
+DQEBCwUAA4IBAQAoZqlX71fnA44k2FK/ZC1St9Mbd6DF34mjdLPezj95BTfqbfRR
+oueb7K3WqAPr2M533vltPnpoMZjF9f6IZxETYcVjx8FrxYMuKsZCSiNEHhYpfmz3
+/aKrZXUOtzj0+M7/8Y9JVpXJ3McFOforgMKpbL8YNoy7Pl0o6fg0JM0Zx43hYQX0
+fzezbppEyww4+fgR2gIrqJiinA4HJsJCmU5k1p/xRmvTG6QpFZXajG/NRiWxT0Mj
+e4VVeIQZ6bkCEHpNXQE+Gkh9S9Q4c+7DtSKpL/9M0OUMf3/0k5tygct+1vbsekAX
+e9BqjScNTiZgcTobeMadC6nNkulARoVbmT10
+-----END CERTIFICATE-----`;
+    const QZ_RAIZ_TROPICAL = `-----BEGIN CERTIFICATE-----
+MIIDcDCCAligAwIBAgIUM0ylNHY+nWGwvAVi233gQIszYYcwDQYJKoZIhvcNAQEL
+BQAwPjEZMBcGA1UECgwQVHJvcGljYWwgTGFuY2hlczEhMB8GA1UEAwwYVHJvcGlj
+YWwgTGFuY2hlcyBRWiBSb290MB4XDTI2MTIyNjEwMzIzMVoXDTM2MTIyMzEwMzIz
+MVowPjEZMBcGA1UECgwQVHJvcGljYWwgTGFuY2hlczEhMB8GA1UEAwwYVHJvcGlj
+YWwgTGFuY2hlcyBRWiBSb290MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKC
+AQEA5t45xt3nGqBLPDLhXOhApr7FN9oHYqIHsz36KezzyCS4uz2s4JYQlRWzKFuA
+tmE2RhvewoMDIUQBvr0bDxp92df8DLA6qnRZ8cJPOiJQKAVU+ifOTXH1mv+dNbT8
+Y/ImLaNfeLgCvEtSuAiyfM6Jm45SMB9+f+KHzfalp3ze3JqUbAZxIDJhyuLwzpAT
+FvZ3C2mlOGGJTuk9IJxPMfIhfd2sgKs4me+mcncPvNxUmIeHd4Ao2W0z600yCt8R
+TrEExX6S3JbvF9BBIfNax0PSl/dj+Lp98CeICWxf2mGedX8aEwFyJFKPa50t/9bK
+fBSvztFn2nMSzjEhIye/53hTqwIDAQABo2YwZDAdBgNVHQ4EFgQUC3gm0PcI0dtw
+BFbKH79gD87cGDkwHwYDVR0jBBgwFoAUC3gm0PcI0dtwBFbKH79gD87cGDkwEgYD
+VR0TAQH/BAgwBgEB/wIBADAOBgNVHQ8BAf8EBAMCAQYwDQYJKoZIhvcNAQELBQAD
+ggEBAIae34PPVSw1Cf+bWHgRsAiHRKSkUZyZPja2FbBzNcDMROeB3Trfe5aePKHV
+Oc4XnmAEhpUZYhduaKmWUj0FkCaMDs+ji8bAPgmg5RucWjzw5lJxLlUKdJKesu92
+GlmgNcpomLVODYInJLoxpSWksRlpBaBR6v7ThoD4T5XcbrthAfKlznizUEokPUm2
+md2vLFVpJIhRLryvLJvkv/7INgu45OHSRpIsIPfS8pz/oBFZ2SWrk1l5GsKjvWzM
+qYdZ3KMGCzi4+/CvvDmSZGJIihWoXl5ImFE3xj/iJrAEdwwkutINOGwbvJ2ud23+
+YCYI1KrYz2inx2fnI2pBdmUa+aU=
+-----END CERTIFICATE-----`;
+    const QZ_CHAVE_PARTES = ['MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDfeSd1SFvuD9ZhiMLBXs/QgGNf2G4dFN/nYhSshIeJGEkA','qcXxWikt7wGDEICgPjy613xYrqVYgk/c5V/uPtDZU0FROGzSn/jSp25TElw7jeEN8BNP3XaCrMwGtP51jm0375nxKpgUYdJR','FjunkW70Q0Pnquy5jC4E3s6VudJ0iTpyy12TP8ebnToKkuYyMAS+hn52sgI4kf6R+0gkngq+uORmGHA4z2eFd24P2OKDM8Hr','nSoW0dE4b6eE5nRXAdBNkf8Oo3rGuLvb+QxaLpz9eTM3j7PxUst2dAkbdySvMWihSegbZ31NQlwHGFTnL9vNZIi0ADjp4adb','BOsGsxsBAgMBAAECggEASnI5d2RGH84N3IsrWjDkKTEEKfNXZ3/DQXlWqswxvLWm6D4mj4s6Ka+0AL4YI4noQFQ1+/MeaRhs','U4nkReGOQL/wBAc4lYguY7rcUXdN25cd0L9YJ6R+7PR0uY1FMdNjRh2fWoyWgj++ST4PXHjiDiR0dDJoTz3IPN4e0xlG54QK','Xp1HMnUBZ2fOCu6yUq/3pzSSelL2XhWY5c91tF1jAFLc84Q78sgiH4tKpv0gf96PLw0z9bd2ddvtwRpb7FQIxJQ431SJt60i','annNaQIlZ+RUCzS4xakHwIlNV41c077uR4eXg3RoPiwKW98x6gON6utdnOCFo9PeKTWCOOcMowKBgQDzNya95aX68RBXFd/A','/narz7nTQYIsM097+Sn5/mNEOq834aKH95Add9qPbiuVvRIKhWmeo/GjKynmfg+kfR49/nft32DPyTteJTOkJwuzFWplM7zh','exy6EGAvyxLboz8ZBRKDDGxAgXTqbvhAA+OCr75iXnEoMT52xJlc0QBTzwKBgQDrOFcvGPbWk07DxMw5NRSuJZi72QAmxkOk','UiqbiOTW/mJ7DGHK1cZhp6FJtPBb5OqrdhLFfFhWF1QZWAaueM6ZXdLPnT36JEAjurhYk9rKUTFp6aqXejHCg4Oc/MGX8Px7','kHICvo5hVQ88ZWNKIy4Mw77HcQ9L9H8rNGFNX7bILwKBgBE7EAiWE3tCxtiUmSSQIpIrhku8MV+2RuROk7W9WwUDb1RzLNOb','K1+bFSXiNT5Hhdau+vudO8pGjZJhzfPmVVUpCRAWKkKuTAFwe0ce6QpH8yC2WKRU14UrEdVw+qYK27aHEHeuUqEDSugs8nN+','kwi4MLHBZRzm2DkL1p2nxPErAoGBAJeJQ3mfHp7cZfjvVxZf4QPUStJyGYvhXQCGwtZS2gK7/dwB/Rp8oIKXSOxAOj0pfBmc','Rrmdwxcrjk2JjTxnrcnWTRLd3WjCY+PgzhSapHCE4E24cOOHoHkM2wSPPXVSloZQZ3LnKrj/4IHrW40OnwMwND8u0kj/qdG+','vBTp3cqXAoGBAKD6IGQ0yjqE7GmaZGPBGBl7P3SVxFlsURoqCdqW7mSIX3Z3PxZOYt6S6GqKnLgQMKJBcwyb2srgQapGl0vW','e55bTWqPxNaU5NXf1rehrNm1iIwYBxoVvgSRr33DZK/a3XOS3Y663033DpCGuZudXLn2H4ogEW+Eo86c26wBbclO'];
+    let qzChaveImportada = null;
+    function configurarSegurancaQZ() {
+      const qz = window.qz;
+      if (!qz || !qz.security || qz.__tlCertificado) return;
+      if (!window.crypto || !crypto.subtle) {
+        /* Sem WebCrypto (http em IP da LAN/WebView) assinar falharia em
+           toda chamada: melhor anonimo com Allow uma vez. Abra o painel
+           pelo link https p/ certificado + lembrar. */
+        qz.__tlSemCrypto = true; return;
+      }
+      qz.__tlCertificado = true;
+      qz.security.setCertificatePromise(function (resolve) { resolve(QZ_CERT_TROPICAL); });
+      if (qz.security.setSignatureAlgorithm) qz.security.setSignatureAlgorithm('SHA512');
+      qz.security.setSignaturePromise(function (toSign) {
+        return function (resolve, reject) {
+          (async () => {
+            if (!window.crypto || !crypto.subtle) throw new Error('WebCrypto indisponivel');
+            if (!qzChaveImportada) {
+              const bin = atob(QZ_CHAVE_PARTES.join(''));
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              qzChaveImportada = await crypto.subtle.importKey('pkcs8', bytes.buffer,
+                { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-512' }, false, ['sign']);
+            }
+            const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', qzChaveImportada,
+              new TextEncoder().encode(String(toSign)));
+            let s = ''; const u8 = new Uint8Array(sig);
+            for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+            return btoa(s);
+          })().then(resolve, reject);
+        };
+      });
+    }
+    function baixarArquivoQZ(nome, conteudo, tipo) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+      a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    function instaladorCertificadoQZ() {
+      const b64 = btoa(QZ_RAIZ_TROPICAL);
+      const linhas = [];
+      for (let i = 0; i < b64.length; i += 100) linhas.push('echo ' + b64.slice(i, i + 100) + '>>"%TEMP%\tropical-qz.b64"');
+      return ['@echo off','chcp 65001 >nul','title Instalar certificado Tropical no QZ Tray',
+        'net session >nul 2>&1',
+        'if %errorlevel% neq 0 (powershell -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs" & exit /b)',
+        'set "QZDIR=C:\\Program Files\\QZ Tray"',
+        'if not exist "%QZDIR%" set "QZDIR=C:\\Program Files (x86)\\QZ Tray"',
+        'if not exist "%QZDIR%" (echo QZ Tray nao encontrado. Instale o QZ Tray primeiro (qz.io) e rode este arquivo de novo. & pause & exit /b)',
+        'del "%TEMP%\tropical-qz.b64" >nul 2>&1', ...linhas,
+        'certutil -f -decode \"%TEMP%\\tropical-qz.b64\" \"%QZDIR%\\override.crt\" >nul',
+        'if %errorlevel% neq 0 (echo Falhou ao copiar o certificado. Rode como administrador. & pause & exit /b)',
+        'del "%TEMP%\tropical-qz.b64" >nul 2>&1',
+        'taskkill /IM "QZ Tray.exe" /F >nul 2>&1','taskkill /IM qz-tray.exe /F >nul 2>&1',
+        'timeout /t 2 /nobreak >nul',
+        'if exist \"%QZDIR%\\QZ Tray.exe\" start \"\" \"%QZDIR%\\QZ Tray.exe"',
+        'if exist \"%QZDIR%\\qz-tray.exe\" start \"\" \"%QZDIR%\\qz-tray.exe"',
+        'echo.','echo Certificado da Tropical instalado e QZ Tray reiniciado.',
+        'echo Volte ao painel, imprima o cupom de teste, marque Remember this decision e clique Allow.',
+        'pause'].join('\r\n') + '\r\n';
+    }
+    document.getElementById('btnBaixarCertQZ')?.addEventListener('click', () =>
+      baixarArquivoQZ('override.crt', QZ_RAIZ_TROPICAL + '\n', 'application/x-x509-ca-cert'));
+    document.getElementById('btnBaixarInstaladorQZ')?.addEventListener('click', () =>
+      baixarArquivoQZ('instalar-certificado-tropical-qz.bat', instaladorCertificadoQZ(), 'application/octet-stream'));
     /* Acentos no modo raw: ESC/POS codepage PC850 + bytes em hex (QZ raw/hex). */
     function textoParaHexCP850(texto) {
       const mapa = { 'á':0xA0,'é':0x82,'í':0xA1,'ó':0xA2,'ú':0xA3,'à':0x85,'è':0x8A,'ì':0x8D,'ò':0x95,'ù':0x97,'â':0x83,'ê':0x88,'î':0x8C,'ô':0x93,'û':0x96,'ã':0xC6,'õ':0xE4,'ç':0x87,'Á':0xB5,'É':0x90,'Í':0xD6,'Ó':0xE0,'Ú':0xE9,'À':0xB7,'Â':0xB6,'Ê':0xD2,'Ô':0xE2,'Ã':0xC7,'Õ':0xE5,'Ç':0x80,'º':0xA7,'ª':0xA6,'ü':0x81,'Ü':0x9A,'°':0xF8,'ñ':0xA4,'Ñ':0xA5,'ä':0x84,'ë':0x89,'ï':0x8B,'ö':0x94,'ÿ':0x98,'Ä':0x8E,'Ö':0x99,'•':0x2D,'–':0x2D,'—':0x2D,'“':0x22,'”':0x22,"‘":0x27,"’":0x27 };
@@ -8530,6 +8658,14 @@ window.TropicalFirebase = (() => {
       const carregou = await carregarScriptQZ();
       if (!carregou || typeof window.qz === 'undefined') return { ok: false, motivo: 'script' };
       try {
+        const jaSeguro = !!window.qz.__tlCertificado;
+        configurarSegurancaQZ();
+        if (window.qz.websocket.isActive() && !jaSeguro && window.qz.__tlCertificado) {
+          /* Conexao anonima antiga nao apresenta certificado: reconecta. */
+          try { await comTimeoutQZ(window.qz.websocket.disconnect(), 5000); } catch (_) {}
+          if (window.qz.websocket.isActive())
+            return { ok: false, motivo: 'qz', erro: new Error('conexao anonima antiga nao fechou') };
+        }
         if (!window.qz.websocket.isActive())
           await comTimeoutQZ(window.qz.websocket.connect(), 10000);
         return { ok: true };
@@ -8575,7 +8711,7 @@ window.TropicalFirebase = (() => {
           : 'Nenhuma impressora achada no QZ Tray. Confira se a Oásis está ligada no USB, se o Windows reconhece e escolha o nome no teste guiado (passo 3).';
       if (resultado && resultado.motivo === 'imprimir')
         return 'O QZ Tray achou a impressora, mas falhou ao imprimir. Confira papel 58 mm, tampa fechada e se ela não está pausada/offline no Windows.';
-      return 'QZ Tray não respondeu: abra o programa QZ Tray no computador do balcão (ele precisa estar rodando), aceite Allow + lembrar e tente de novo.';
+      return 'QZ Tray não respondeu: abra o programa QZ Tray no computador do balcão (ele precisa estar rodando), instale o certificado da Tropical (passo 1 do teste guiado), marque Remember this decision, clique Allow e tente de novo.';
     }
     function msgQZFalhou(resultado) {
       return msgQZErro(resultado) + ' Abrindo a janela de impressão do navegador.';
