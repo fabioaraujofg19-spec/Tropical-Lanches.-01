@@ -3837,6 +3837,7 @@ h1,h2,h3{letter-spacing:-.015em}
                 </div>
                 Abra o arquivo <b>instalar-certificado-tropical-qz.bat</b> baixado (dois cliques; se o Windows avisar, “Mais informações → Executar assim mesmo” e <b>Sim</b> no pedido de administrador). Ele copia o certificado para a pasta do QZ Tray e reinicia o QZ. Manual: copie <b>override.crt</b> (nome exato) para <b>C:\Program Files\QZ Tray</b> e feche/abra o QZ Tray.
                 <br>Na próxima impressão o QZ mostra <b>Tropical Lanches</b>: marque <b>Remember this decision</b> e clique <b>Allow</b> — aí ele lembra e imprime automático sem perguntar. Se o Allow continuar apagado ao marcar lembrar, o certificado não entrou: repita o instalador. Se um dia clicou <b>Block</b> com lembrar: ícone do QZ na bandeja → <b>Advanced → Site Manager</b> → remova Tropical Lanches → imprima de novo.
+                <br><b>Diagnóstico rápido:</b> <span id="guiaOrigemQZ">conferindo origem…</span> Use o ADM pelo <b>link https</b> (não pelo arquivo baixado em Downloads — arquivo local pode cair em diálogo PDF e origem diferente). Confira: relógio do PC certo, QZ Tray <b>2.1 ou mais novo</b>, e <b>override.crt</b> (nome exato, sem .txt nem “(1)”) dentro da pasta do QZ Tray — abra <b>C:\Program Files\QZ Tray</b> e confira com os olhos. Instalador novo (v2) mostra cada passo na tela preta e só termina com “INSTALADO E CONFERIDO”; se parar antes, fotografe a tela preta.
                 <span class="tl-imp-estado" id="guiaEstado1" aria-live="polite"></span></li>
               <li><b>Ligue a impressora:</b> fonte na tomada, cabo <b>USB</b> no PC e papel térmico <b>58 mm</b> com a face sensível para o lado certo. No Windows (Configurações → Bluetooth e dispositivos → Impressoras), confira se ela aparece e imprima a <b>página de teste do Windows</b> (driver da caixa; se não houver, “Generic / Text Only” ou POS58).
                 <span class="tl-imp-estado" id="guiaEstado2" aria-live="polite"></span></li>
@@ -8601,27 +8602,59 @@ YCYI1KrYz2inx2fnI2pBdmUa+aU=
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
     function instaladorCertificadoQZ() {
-      const b64 = btoa(QZ_RAIZ_TROPICAL);
-      const linhas = [];
-      for (let i = 0; i < b64.length; i += 100) linhas.push('echo ' + b64.slice(i, i + 100) + '>>"%TEMP%\tropical-qz.b64"');
-      return ['@echo off','chcp 65001 >nul','title Instalar certificado Tropical no QZ Tray',
+      /* v2 26/12/2026: Fabio instalou e continuou Untrusted. Causas
+         provaveis: override fora da pasta real do QZ (duplo clique no
+         .crt instala no Windows, nao no QZ), QZ nao reiniciado, Block
+         lembrado. Este instalador: acha a pasta real (registro +
+         Program Files/x86/LocalAppData), copia e CONFERE o override,
+         libera a folha com --allow (allowed.dat), arquiva blocked.dat,
+         mata e relanca o QZ conferindo o processo, tudo com log. */
+      const b64r = btoa(QZ_RAIZ_TROPICAL), b64f = btoa(QZ_CERT_TROPICAL);
+      const eco = (b64, arq) => { const l = []; for (let k = 0; k < b64.length; k += 100)
+        l.push('echo ' + b64.slice(k, k + 100) + '>>"%TEMP%\\' + arq + '"'); return l; };
+      return ['@echo off','chcp 65001 >nul','title Certificado Tropical no QZ Tray (v2)',
+        'echo === Instalador certificado Tropical - QZ Tray v2 ===',
         'net session >nul 2>&1',
-        'if %errorlevel% neq 0 (powershell -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs" & exit /b)',
-        'set "QZDIR=C:\\Program Files\\QZ Tray"',
-        'if not exist "%QZDIR%" set "QZDIR=C:\\Program Files (x86)\\QZ Tray"',
-        'if not exist "%QZDIR%" (echo QZ Tray nao encontrado. Instale o QZ Tray primeiro (qz.io) e rode este arquivo de novo. & pause & exit /b)',
-        'del "%TEMP%\tropical-qz.b64" >nul 2>&1', ...linhas,
-        'certutil -f -decode \"%TEMP%\\tropical-qz.b64\" \"%QZDIR%\\override.crt\" >nul',
-        'if %errorlevel% neq 0 (echo Falhou ao copiar o certificado. Rode como administrador. & pause & exit /b)',
-        'del "%TEMP%\tropical-qz.b64" >nul 2>&1',
-        'taskkill /IM "QZ Tray.exe" /F >nul 2>&1','taskkill /IM qz-tray.exe /F >nul 2>&1',
-        'timeout /t 2 /nobreak >nul',
-        'if exist \"%QZDIR%\\QZ Tray.exe\" start \"\" \"%QZDIR%\\QZ Tray.exe"',
-        'if exist \"%QZDIR%\\qz-tray.exe\" start \"\" \"%QZDIR%\\qz-tray.exe"',
-        'echo.','echo Certificado da Tropical instalado e QZ Tray reiniciado.',
-        'echo Volte ao painel, imprima o cupom de teste, marque Remember this decision e clique Allow.',
+        'if %errorlevel% neq 0 (echo Pedindo permissao de administrador... & powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs" & exit /b)',
+        'echo [1/6] Procurando a pasta real do QZ Tray...',
+        'set "QZDIR="',
+        'for /f "tokens=2*" %%a in (\'reg query "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "QZ Tray" 2^>nul ^| findstr /i "InstallLocation"\') do if exist "%%b\\qz-tray.exe" set "QZDIR=%%b"',
+        'if not defined QZDIR if exist "%ProgramFiles%\\QZ Tray\\qz-tray.exe" set "QZDIR=%ProgramFiles%\\QZ Tray"',
+        'if not defined QZDIR if exist "%ProgramFiles(x86)%\\QZ Tray\\qz-tray.exe" set "QZDIR=%ProgramFiles(x86)%\\QZ Tray"',
+        'if not defined QZDIR if exist "%LOCALAPPDATA%\\Programs\\QZ Tray\\qz-tray.exe" set "QZDIR=%LOCALAPPDATA%\\Programs\\QZ Tray"',
+        'if not defined QZDIR (echo ERRO: QZ Tray nao encontrado. Instale em qz.io, abra ele uma vez e rode de novo. & pause & exit /b)',
+        'echo Pasta do QZ: %QZDIR%',
+        'echo [2/6] Copiando override.crt (raiz Tropical)...',
+        'del "%TEMP%\\tropical-raiz.b64" >nul 2>&1', ...eco(b64r,'tropical-raiz.b64'),
+        'certutil -f -decode "%TEMP%\\tropical-raiz.b64" "%QZDIR%\\override.crt" >nul',
+        'if %errorlevel% neq 0 (echo ERRO ao copiar para %QZDIR%. Rode como administrador. & pause & exit /b)',
+        'if not exist "%QZDIR%\\override.crt" (echo ERRO: override.crt nao apareceu na pasta. & pause & exit /b)',
+        'for %%F in ("%QZDIR%\\override.crt") do echo override.crt conferido: %%~zF bytes em %QZDIR%',
+        'certutil -dump "%QZDIR%\\override.crt" 2>nul | findstr /i "Tropical" >nul && echo Certificado Tropical reconhecido pelo Windows. || echo AVISO: nao consegui ler o certificado copiado.',
+        'echo [3/6] Liberando o certificado Tropical no QZ (allowed.dat)...',
+        'del "%TEMP%\\tropical-folha.b64" >nul 2>&1', ...eco(b64f,'tropical-folha.b64'),
+        'certutil -f -decode "%TEMP%\\tropical-folha.b64" "%TEMP%\\tropical-folha.crt" >nul',
+        'if exist "%QZDIR%\\qz-tray-console.exe" ("%QZDIR%\\qz-tray-console.exe" --allow "%TEMP%\\tropical-folha.crt") else ("%QZDIR%\\qz-tray.exe" --allow "%TEMP%\\tropical-folha.crt")',
+        'if exist "%APPDATA%\\qz\\allowed.dat" (echo allowed.dat do usuario OK. & if not exist "%ProgramData%\\qz" mkdir "%ProgramData%\\qz" & copy /y "%APPDATA%\\qz\\allowed.dat" "%ProgramData%\\qz\\allowed.dat" >nul & echo allowed.dat copiado p/ todos os usuarios.) else echo AVISO: allowed.dat nao apareceu; o Allow+lembrar manual ainda pode ser pedido uma vez.',
+        'echo [4/6] Limpando bloqueio antigo (Block lembrado), se houver...',
+        'if exist "%APPDATA%\\qz\\blocked.dat" (move /y "%APPDATA%\\qz\\blocked.dat" "%APPDATA%\\qz\\blocked.dat.bak-tropical" >nul & echo blocked.dat do usuario arquivado.)',
+        'if exist "%ProgramData%\\qz\\blocked.dat" (move /y "%ProgramData%\\qz\\blocked.dat" "%ProgramData%\\qz\\blocked.dat.bak-tropical" >nul & echo blocked.dat geral arquivado.)',
+        'echo [5/6] Reiniciando o QZ Tray de verdade...',
+        'taskkill /IM qz-tray.exe /F >nul 2>&1','taskkill /IM "QZ Tray.exe" /F >nul 2>&1',
+        'timeout /t 3 /nobreak >nul',
+        'start "" "%QZDIR%\\qz-tray.exe"',
+        'timeout /t 4 /nobreak >nul',
+        'tasklist /FI "IMAGENAME eq qz-tray.exe" 2>nul | findstr /i "qz-tray" >nul && echo QZ Tray rodando de novo. || echo AVISO: QZ nao voltou sozinho; abra ele pelo menu Iniciar.',
+        'del "%TEMP%\\tropical-raiz.b64" "%TEMP%\\tropical-folha.b64" "%TEMP%\\tropical-folha.crt" >nul 2>&1',
+        'echo [6/6] INSTALADO E CONFERIDO.',
+        'echo Agora: feche o ADM aberto como arquivo, abra pelo LINK https,',
+        'echo imprima o cupom de teste. Se pedir, marque Remember e Allow.',
+        'echo Se ainda disser Untrusted, fotografe esta tela e a pasta %QZDIR%.',
         'pause'].join('\r\n') + '\r\n';
     }
+    (function diagnosticoOrigemQZ(){ const el=document.getElementById('guiaOrigemQZ'); if(!el) return;
+      el.textContent = location.protocol==='file:' ? '⚠️ você está no ARQUIVO LOCAL ('+location.pathname.split('/').pop()+') — feche e abra pelo link https do painel.' :
+        'origem: '+location.origin+' ('+location.protocol.replace(':','')+')' + (window.isSecureContext?' ✓ segura':' ⚠️ não segura — abra pelo link https') + '.'; })();
     document.getElementById('btnBaixarCertQZ')?.addEventListener('click', () =>
       baixarArquivoQZ('override.crt', QZ_RAIZ_TROPICAL + '\n', 'application/x-x509-ca-cert'));
     document.getElementById('btnBaixarInstaladorQZ')?.addEventListener('click', () =>
