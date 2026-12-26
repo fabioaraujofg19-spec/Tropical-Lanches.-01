@@ -4503,7 +4503,7 @@ function cardHTML(p, listaMotoboys) {
     ${p.taxaEntrega != null && p.taxaEntrega !== '' ? `<div class="text-xs text-[#8a7a6a]">Taxa de entrega: ${esc(TropicalCore.fmtBRL(numMoto(p.taxaEntrega)))} (incluída no total)</div>` : ''}` : outroDono ? `
     <div class="text-xs font-semibold text-[#8a7a6a]"><i class="fa-solid fa-motorcycle mr-1"></i>Corrida de ${esc(donoNome(p) || 'outro motoboy')} — só ele coleta, sai e confirma esta entrega.</div>` : `
     ${aguardando ? '<div class="text-xs font-semibold text-amber-300">⏳ Aguardando a cozinha terminar — você já é o motoboy desta corrida. Coletar libera quando ficar pronto.</div>' : ''}
-    ${podeAceitar ? '<div class="text-xs font-semibold text-emerald-300">Disponível — aceite para pegar esta corrida.</div>' : ''}
+    ${podeAceitar ? '<div class="text-xs font-semibold" style="color:#15803d">Disponível — colete na loja para pegar esta corrida.</div>' : ''}
     ${podeConcluir ? `
     <div class="codigo-box">
       <div class="text-xs font-bold text-emerald-300"><i class="fa-solid fa-key mr-1"></i>Código de entrega do cliente</div>
@@ -4518,18 +4518,17 @@ function cardHTML(p, listaMotoboys) {
       <button type="button" data-acao="gerar-codigo" data-id="${esc(p.id)}" class="btn-elastic btn-outline px-4 py-2 text-xs mt-2" style="min-height:48px">Gerar código para o cliente</button>` : ''}
       ${Number(p.codigoBloqueadoAte || 0) > Date.now() ? `<div class="text-[11px] font-bold text-red-400 mt-1.5">Muitas tentativas erradas: aguarde ${Math.max(1, Math.ceil((Number(p.codigoBloqueadoAte) - Date.now()) / 60000))} min para tentar de novo.</div>` : ''}
     </div>` : ''}
-    <div class="grid grid-cols-2 gap-2 pt-1">
-      ${online && minha && !p.aceitoEm && !et.coletado && !et.saiu && (ehPronto(p) || ehSaiu(p))
-        ? `<button type="button" data-acao="aceitar" data-id="${esc(p.id)}" class="btn-elastic btn-accent py-2 px-2 text-xs">Aceitar corrida</button>`
-        : botaoEtapa(p, 'aceitar', 'Aceitar corrida', 'Corrida aceita', et.aceito, online && podeAceitar)}
-      ${botaoEtapa(p, 'coletar', 'Coletar na loja', 'Coletado', et.coletado, podeColetar)}
-      ${botaoEtapa(p, 'sair', 'Sair para entrega', 'Saiu p/ entrega', et.saiu, podeSair)}
+    <div class="pt-1" data-etapa="${et.entregue ? 'entregue' : et.saiu ? 'entregar' : et.coletado ? 'sair' : 'coletar'}">
       ${et.entregue
         ? botaoEtapa(p, 'concluir', 'Confirmar entrega', 'Entregue', true, false)
-        : '<button type="button" disabled aria-disabled="true" class="btn-elastic btn-outline btn-step-future py-2 px-2 text-xs" title="A entrega só conclui com o código do cliente">Entregue: só com o código ⬆</button>'}
+        : et.saiu
+          ? '<div class="text-xs font-bold" style="color:#15803d">A caminho — na porta, peça o código de 4 dígitos ao cliente.</div>'
+          : et.coletado
+            ? `<button type="button" data-acao="sair" data-id="${esc(p.id)}" ${podeSair ? '' : 'disabled aria-disabled="true"'} class="btn-elastic btn-accent tl-etapa-btn">Sair para entrega</button>`
+            : `<button type="button" data-acao="coletar" data-id="${esc(p.id)}" ${(online && (podeColetar || podeAceitar)) ? '' : 'disabled aria-disabled="true"'} class="btn-elastic btn-accent tl-etapa-btn">Coletar na loja</button>`}
     </div>
-    ${!online ? '<div class="text-[11px] font-semibold text-amber-300">Você está offline — fique online para aceitar, coletar e sair.</div>'
-      : (!minha && podeAceitar ? '<div class="text-[11px] text-[#8a7a6a]">Aceite a corrida para liberar Coletar e Sair.</div>' : '')}
+    ${!online ? '<div class="text-[11px] font-semibold" style="color:#b45309">Você está offline — fique online para coletar e sair.</div>'
+      : (!minha && podeAceitar ? '<div class="text-[11px]" style="color:#52525b">Corrida pronta: toque em Coletar na loja para pegar esta entrega.</div>' : '')}
     <div class="flex flex-wrap gap-2">
       ${minha && et.saiu ? `<button type="button" data-acao="gps" data-id="${esc(p.id)}" class="btn-elastic btn-outline px-3 py-2 text-xs">🧭 Abrir GPS</button>` : ''}
       <a href="${googleRota}" target="_blank" rel="noopener" class="btn-elastic btn-outline px-3 py-2 text-xs"><i class="fa-solid fa-diamond-turn-right text-amber-400"></i> Google Maps</a>
@@ -5285,7 +5284,7 @@ function agir(id, acao, btn) {
     const p = db.pedidos.find(x => mesmoId(x.id, id));
     if (!p || ehCancelado(p) || ehConcluido(p)) { toast('Pedido não encontrado, cancelado ou já concluído.'); return; }
     const et = etapasDe(p);
-    const minha = ehMinhaCorrida(p, db.motoboys);
+    let minha = ehMinhaCorrida(p, db.motoboys); /* coletar pega a corrida */
 
     if (acao === 'concluir-codigo') {
       if (!minha || !et.saiu || et.entregue) { toast('Só confirma com código na sua corrida, depois de sair para entrega.'); return; }
@@ -5388,17 +5387,33 @@ function agir(id, acao, btn) {
       return;
     }
 
+    /* Coletar pega a corrida (sem etapa Aceitar, 26/12/2026):
+       sem dono + pronto -> vira dele e coleta no mesmo toque. */
+    if (acao === 'coletar' && !minha && !temDono(p) && ehDelivery(p) && !p.arquivado
+        && (ehPronto(p) || ehSaiu(p))) {
+      if (!online) { toast('Você está offline.'); return; }
+      p.motoboyId = motoAtual.id;
+      p.motoboyNome = motoAtual.nome;
+      p.motoboyFoto = motoAtual.foto || '';
+      p.motoboy = motoAtual.nome;
+      p.aceitoEm = p.aceitoEm || Date.now(); /* legado: dono unico/escalacao */
+      progressoMax.set(String(p.id), 0);
+      minha = true;
+      ligarCompartilhamento();
+      buscarRota(p).then(() => agendarRenderEntregas());
+    }
     /* Coletar/sair/concluir: só na corrida dele */
     if (!minha) {
       toast(temDono(p)
         ? 'Esta corrida é de ' + (donoNome(p) || 'outro motoboy') + ' — só ele pode coletar, sair e confirmar.'
-        : 'Aceite a corrida primeiro para ela ser sua.');
+        : 'Colete na loja quando o pedido ficar pronto para esta corrida ser sua.');
       return;
     }
 
     if (acao === 'coletar') {
       if (et.coletado) { toast('Pedido já coletado.'); return; }
       if (!(ehPronto(p) || ehSaiu(p))) { toast('Aguarde a cozinha terminar: coletar libera quando ficar pronto.'); return; }
+      if (!p.aceitoEm) p.aceitoEm = Date.now(); /* legado atribuido sem aceite */
       p.coletadoEm = Date.now();
       p.atualizadoEm = Date.now();
       if (!salvarDBMoto(db, { origem: 'motoboy', tipo: 'STATUS_ATUALIZADO' }, p.id)) return;
@@ -9046,5 +9061,30 @@ else vigiar();
 })();
 </script>
 <!-- CONSELHO-20261225 fim (motoboy) -->
+
+<!-- CLEAN-20261226:inicio (motoboy) -->
+<style>:root{--fd-bg:#f7f7f8;--fd-bg2:#ffffff;--fd-ink:#171717;--fd-ink2:#3f3f46;--fd-laranja:#c2410c;--fd-laranja-forte:#c2410c;--fd-line:#e4e4e7;--c-bg:#f7f7f8;--c-ink:#171717;--bg:#f7f7f8;--surface:#ffffff;--surface-hover:#f4f4f5;--text:#171717;--muted:#52525b;--border:#e4e4e7;--border-strong:#d4d4d8;--accent:#c2410c;--accent-hover:#9a3412}html,body{background:#f7f7f8!important;color:#171717!important}main,header{background:transparent}.clean-card{background:#fff!important;border:1px solid #e4e4e7!important;box-shadow:0 1px 3px rgba(0,0,0,.06)!important;color:#171717}[class*="text-[#8a7a6a]"],[class*="text-[#716154]"]{color:#52525b!important}i.fa-solid,i.fa-brands,i.fa-regular{color:#262626}.active i,.active>i,[aria-pressed="true"] i,[aria-selected="true"] i,[aria-checked="true"] i,.selected i,.selecionado i{color:#fff}.btn-accent{background:#c2410c!important;color:#fff!important;border:1px solid #c2410c!important;font-weight:800}.btn-accent i{color:#fff!important}.btn-accent:hover{background:#9a3412!important;color:#fff!important}.btn-outline{background:#fff!important;color:#171717!important;border:1px solid #d4d4d8!important}.btn-outline i{color:#262626!important}.btn-outline:active,.btn-outline.active{background:#171717!important;color:#fff!important}.btn-outline:active i,.btn-outline.active i{color:#fff!important}.btn-confirmed{background:#15803d!important;color:#fff!important;border:1px solid #15803d!important;border-radius:999px!important;padding:5px 14px!important;font-size:13px!important;font-weight:800;min-height:40px!important;box-shadow:none!important}.btn-confirmed i{color:#fff!important}.tl-fechar-x,.fd-modal-fechar,.tl-x-pequeno{position:relative!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;border-radius:999px!important;background:#dc2626!important;color:#fff!important;border:0!important;display:inline-grid!important;place-items:center!important;font-size:15px!important;font-weight:900;line-height:1;padding:0!important;box-shadow:0 2px 8px rgba(220,38,38,.35)}.tl-fechar-x::after,.fd-modal-fechar::after,.tl-x-pequeno::after{content:"";position:absolute;inset:-7px;border-radius:999px}.tl-fechar-x i,.fd-modal-fechar i,.tl-x-pequeno i{color:#fff!important}.toggle-check{width:54px!important;height:30px!important;min-height:30px!important;background:#e4e4e7!important;border:2px solid #a1a1aa!important}.toggle-check:checked{background:#16a34a!important;border-color:#15803d!important}.toggle-check:checked::after{color:#15803d!important}.switch-visivel.on{background:#16a34a!important;color:#fff!important}.switch-visivel:not(.on){background:#e4e4e7!important;color:#3f3f46!important}#categoriasBar button{background:#fff!important;color:#262626!important;border:1px solid #d4d4d8!important}#categoriasBar button i{color:#262626!important}#categoriasBar button.active{background:#c2410c!important;color:#fff!important;border-color:#c2410c!important}#categoriasBar button.active i{color:#fff!important}#catPill{display:none!important}.tl-baixar-btn{background:#fff!important;color:#171717!important;border:1.5px solid #171717!important}.tl-baixar-btn .tl-ico-app{width:22px;height:22px;flex:none;color:#171717}.tl-baixar-btn:active,.tl-baixar-btn:hover{background:#171717!important;color:#fff!important}.tl-baixar-btn:active .tl-ico-app,.tl-baixar-btn:hover .tl-ico-app{color:#fff}.tl-baixar-btn.android:active .tl-ico-app,.tl-baixar-btn.android:hover .tl-ico-app{color:#3ddc84}:focus-visible{outline:3px solid #2563eb!important;outline-offset:2px}@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}.tl-etapa-btn{width:100%;min-height:56px;font-size:16px!important;border-radius:14px!important}[data-etapa="coletar"] .tl-moto-links,[data-etapa="sair"] .tl-moto-links{display:none!important}#motoTabs button{background:#fff!important;color:#262626!important;border:1px solid #d4d4d8!important}#motoTabs button.active{background:#c2410c!important;color:#fff!important}#motoTabs button.active i{color:#fff!important}body .tl-baixar-bar .tl-baixar-btn,body .tl-baixar-btn.android,body .tl-baixar-btn.iphone{background:#fff!important;color:#171717!important;border:1.5px solid #171717!important}body .tl-baixar-btn .tl-ico-app{color:#171717!important}body .tl-baixar-btn:active,body .tl-baixar-btn:hover{background:#171717!important;color:#fff!important}body .tl-baixar-btn:active .tl-ico-app,body .tl-baixar-btn:hover .tl-ico-app{color:#fff!important}[class*="ico"],[class*="icon-box"],.tl-cons-kpi i{background:#f4f4f5!important;color:#262626!important}button[style*="background:#ff"],button[style*="background: #ff"]{color:#fff!important}#tlBaixarAndroid,#tlBaixarIPhone{background:#fff!important;color:#171717!important;border:1.5px solid #171717!important}#tlBaixarAndroid:active,#tlBaixarIPhone:active,#tlBaixarAndroid:hover,#tlBaixarIPhone:hover{background:#171717!important;color:#fff!important}</style>
+<script>(function(){'use strict';function marcarX(){document.querySelectorAll('button').forEach(function(b){var t=(b.textContent||'').trim();if(/^[✕×xX✖]$/.test(t))b.classList.add('tl-x-pequeno');});}marcarX();new MutationObserver(marcarX).observe(document.body,{childList:true,subtree:true});var ICO_ANDROID='<svg class="tl-ico-app" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l1.6 2.2M17 4l-1.6 2.2"/><path d="M5 10a7 7 0 0 1 14 0v1H5z" fill="currentColor" stroke="none"/><circle cx="9.2" cy="8.6" r="1" fill="#fff" stroke="none"/><circle cx="14.8" cy="8.6" r="1" fill="#fff" stroke="none"/><path d="M5 12.5h14V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19z"/><path d="M2.8 12.5v5M21.2 12.5v5M9 20.5v2M15 20.5v2"/></svg>';var ICO_IOS='<svg class="tl-ico-app" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.9-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.7 2.5 3 2.4 1.2 0 1.6-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.7zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z"/></svg>';function iconesBaixar(){var a=document.getElementById('tlBaixarAndroid'),i=document.getElementById('tlBaixarIPhone');if(a&&!a.querySelector('.tl-ico-app')){a.classList.add('android');a.innerHTML=ICO_ANDROID+'<span>Baixar app Android</span>';}if(i&&!i.querySelector('.tl-ico-app')){i.classList.add('iphone');i.innerHTML=ICO_IOS+'<span>Baixar app iPhone</span>';}}iconesBaixar();new MutationObserver(iconesBaixar).observe(document.body,{childList:true,subtree:true});})();</script>
+
+<!-- CLEAN-20261226:fim (motoboy) -->
+<style id="tl-clean-contraste-20261226">/* Correcao testador independente 26/12: --fd-laranja virou #c2410c no clean; texto sobre laranja e branco (AA), nunca preto. */
+::selection{background:#c2410c!important;color:#fff!important}
+.tl-ico{background:#f4f4f5!important;color:#262626!important}
+.opcao-pill[aria-pressed="true"],.tl-modelo[aria-pressed="true"],.tl-avisos-btn.ativado,#tlAtivarSom,.tl-ativar-som,#btnCarrinho,.tlx-mesa,.tlx-cta-main,.tlx-preco-badge,.tlx-chip[aria-pressed="true"],.tlx-card-badge,.tlx-add:not(.na-sacola),.fd-banner-cta,#produtosLista .badge-montavel,#produtosLista article [data-add-id],#btnUsarGPS,#btnDetAdicionar,#btnBuscarPedido,.sacola-circulo,.tlx-footer .tlx-wpp,#motoAvatar,#motoTabs button.active,#motoTabs button[aria-selected="true"]{background:#c2410c!important;color:#fff!important;border-color:#c2410c!important}
+.tlx-cta-main *,.tlx-preco-badge *,.tlx-preco-badge span,.tlx-preco-badge strong,.tlx-mesa *,.sacola-circulo *{color:#fff!important}
+button.mse-menu-x#mseMenuFechar,.tl-fechar-x.mse-menu-x{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;background:#dc2626!important;color:#fff!important}
+.tlx-cta-main svg{stroke:#fff!important}
+.tlx-chip[aria-pressed="true"] .tl-ico{background:#fff!important;color:#171717!important}
+.tl-cons-btn{background:#c2410c!important;color:#fff!important}
+.tl-ativar-som{border-color:#9a3412!important}
+#navAdm #kdsCount{background:#dc2626!important;color:#fff!important}
+.mse-menu-x,.fd-modal-x,button[aria-label="Fechar carrinho"],button[aria-label="Fechar detalhe"]{position:relative!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;border-radius:999px!important;background:#dc2626!important;color:#fff!important;border:0!important;display:inline-grid!important;place-items:center!important;font-size:15px!important;font-weight:900;line-height:1;padding:0!important;box-shadow:0 2px 8px rgba(220,38,38,.35)}
+.mse-menu-x::after,.fd-modal-x::after,button[aria-label="Fechar carrinho"]::after,button[aria-label="Fechar detalhe"]::after{content:"";position:absolute;inset:-7px;border-radius:999px}
+button[aria-label="Fechar carrinho"] i,button[aria-label="Fechar detalhe"] i{color:#fff!important}
+.fd-modal-fechar{width:100%!important;height:auto!important;min-height:52px!important;border-radius:999px!important;background:#c2410c!important;color:#fff!important;font-size:15px!important;font-weight:850;padding:0 20px!important;box-shadow:none!important}
+.fd-modal-fechar::after{content:none!important}
+input.toggle-check:checked{background:#16a34a!important;border-color:#15803d!important}
+input.toggle-check:not(:checked){background:#e4e4e7!important;border-color:#a1a1aa!important}
+</style>
 </body>
 </html>
