@@ -3,7 +3,7 @@
    com fallback para o shell em cache offline; estáticos do próprio domínio
    stale-while-revalidate; Firebase/OSM/externos nunca são cacheados aqui
    (pedidos e fila continuam no app, sem interferência). */
-const VERSAO = 'tl-motoboy-pwa-v22-20261225';
+const VERSAO = 'tl-motoboy-pwa-v25-20261225';
 const CACHE_SHELL = VERSAO + '-shell';
 const CACHE_RUNTIME = VERSAO + '-runtime';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
@@ -53,6 +53,28 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (req.mode === 'navigate') {
+    // Conselho item 7: cache-first com timeout de 2,5s — rede lenta nao
+    // abre mais devagar que offline; atualiza o shell em segundo plano.
+    const ehAppNav = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+    if (ehAppNav) {
+      e.respondWith((async () => {
+        const c = await caches.open(CACHE_SHELL);
+        const emCache = await c.match('./index.html', { ignoreSearch: true });
+        const daRede = fetch(req).then(async (resp) => {
+          if (resp && resp.ok) { try { await c.put('./index.html', resp.clone()); } catch (_) {} }
+          return resp;
+        }).catch(() => null);
+        if (emCache) {
+          const vencedor = await Promise.race([
+            daRede,
+            new Promise((r) => setTimeout(() => r(null), 2500))
+          ]);
+          return vencedor || emCache;
+        }
+        return (await daRede) || Response.error();
+      })());
+      return;
+    }
     // Só a navegação do app (raiz ou index.html, com ou sem ?mesa=N) vira
     // shell offline. Visitar instalar.html NUNCA sobrescreve o index.
     const ehApp = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
