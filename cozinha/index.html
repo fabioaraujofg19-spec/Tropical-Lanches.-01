@@ -3761,11 +3761,39 @@ h1,h2,h3{letter-spacing:-.015em}
           </div>
         </form>
 
+        <!-- IMPRESSORA-OASIS-20261226:inicio (preset Oásis OIA-8387 58mm USB + teste guiado QZ) -->
+        <style>
+          .tl-imp-preset,.tl-imp-guia{background:#fff7ee;border:1.5px solid #f2dbc6;
+            border-radius:16px;padding:14px 16px;color:#1c130c}
+          .tl-imp-preset h4,.tl-imp-guia h4{font-weight:800;font-size:15px;margin:0}
+          .tl-imp-preset p,.tl-imp-guia li{font-size:13px;line-height:1.5;color:#33241a}
+          .tl-imp-badge{display:inline-block;background:#2e6b3e;color:#fff;font-size:11px;
+            font-weight:800;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:2px}
+          .tl-imp-preset button,.tl-imp-guia button{min-height:48px}
+          .tl-imp-aviso80{background:#fff4d6;border:1.5px solid #b45309;color:#7c2d12;
+            border-radius:12px;padding:10px 12px;font-size:13px;font-weight:650;line-height:1.45}
+          .tl-imp-guia ol{margin:10px 0 0;padding-left:22px;display:grid;gap:12px}
+          .tl-imp-guia select{min-height:48px}
+          .tl-imp-estado{display:block;font-size:12.5px;font-weight:700;margin-top:4px}
+          .tl-imp-estado.ok{color:#2e6b3e}.tl-imp-estado.erro{color:#b3261e}
+          .tl-imp-conf{display:grid;gap:6px;margin-top:10px;font-size:13px}
+          .tl-imp-conf label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+          .tl-imp-conf input{width:22px;height:22px;flex:none}
+          @media (prefers-reduced-motion: reduce){.tl-imp-preset *,.tl-imp-guia *{transition:none!important}}
+        </style>
         <!-- Impressora térmica -->
         <form id="impressoraForm" class="clean-card p-6 max-w-2xl space-y-4 mt-5">
           <div>
             <h3 class="font-bold text-base"><i class="fa-solid fa-print text-amber-400 mr-1"></i> Impressora térmica</h3>
             <p class="text-xs text-[#8a7a6a] mt-1">Configure o cupom da comanda. <b>Impressão automática de verdade</b> depende de impressora térmica compatível <b>ESC/POS</b> e do caminho escolhido: <b>QZ Tray</b> no computador do balcão imprime direto; sem ele, o navegador abre a janela de impressão para você escolher a impressora. USB/Bluetooth/rede são como a impressora está ligada ao aparelho — quem conversa com ela é o QZ Tray ou o sistema.</p>
+          </div>
+          <div class="tl-imp-preset" id="impPresetOasis">
+            <h4>Impressora do balcão<span class="tl-imp-badge" id="impPresetBadge" hidden>Preset ativo</span></h4>
+            <p class="mt-1">Um toque configura a <b>Oásis OIA-8387</b>: papel <b>58 mm (32 colunas)</b>, <b>QZ Tray</b> no PC Windows do balcão (USB), fonte 13, <b>1 cópia</b> e <b>imprimir ao receber</b> ligado. <b>Corte automático e gaveta ficam desligados</b> até o teste provar: guilhotina não confirmada (corte manual na serrilha) e a porta RJ11 da gaveta existe, mas só ligue depois de testar com a gaveta ligada.</p>
+            <button type="button" id="btnPresetOasis" class="btn-elastic btn-accent px-5 py-2.5 text-sm mt-2">Oásis OIA-8387 (58mm USB)</button>
+            <p id="impPresetMsg" class="mt-2" aria-live="polite"></p>
+            <p id="impAviso80" class="tl-imp-aviso80 mt-2" role="alert" hidden>⚠️ <b>Atenção: 80 mm com o preset Oásis ativo.</b> O papel da OIA-8387 é <b>58 mm</b> — em 80 mm o cupom sai desalinhado e cortado nas laterais. Volte para <b>58 mm</b> antes de salvar e imprimir.</p>
+            <input type="hidden" id="impPreset" value="" />
           </div>
           <label class="inline-flex items-center gap-2 text-sm cursor-pointer"><input id="impAtiva" type="checkbox" class="toggle-check" role="switch" /> Impressora ativada</label>
           <div class="grid sm:grid-cols-2 gap-3">
@@ -3782,9 +3810,11 @@ h1,h2,h3{letter-spacing:-.015em}
                 <option value="rede">Rede / Wi-Fi (via QZ Tray/sistema)</option>
               </select></label>
             <label class="text-xs text-[#8a7a6a]">Nome/modelo da impressora (opcional)
-              <input id="impModelo" placeholder="Ex.: Elgin i9, Epson TM-T20" class="input-clean w-full px-3 py-2 text-sm mt-1" /></label>
+              <input id="impModelo" placeholder="Ex.: Oásis OIA-8387, Elgin i9" class="input-clean w-full px-3 py-2 text-sm mt-1" /></label>
+            <label class="text-xs text-[#8a7a6a]">Nome da impressora no Windows/QZ (escolha no teste guiado)
+              <input id="impNomeQZ" placeholder="Ex.: POS58, Generic / Text Only" class="input-clean w-full px-3 py-2 text-sm mt-1" /></label>
             <label class="text-xs text-[#8a7a6a]">Tamanho da fonte
-              <select id="impFonte" class="input-clean w-full px-3 py-2 text-sm mt-1"><option value="11">Pequena</option><option value="12">Normal</option><option value="14">Grande</option><option value="16">Extra grande</option></select></label>
+              <select id="impFonte" class="input-clean w-full px-3 py-2 text-sm mt-1"><option value="11">Pequena</option><option value="12">Normal</option><option value="13">Normal+ (13, Oásis 58 mm)</option><option value="14">Grande</option><option value="16">Extra grande</option></select></label>
             <label class="text-xs text-[#8a7a6a]">Cabeçalho do cupom
               <input id="impCabecalho" placeholder="TROPICAL LANCHES" class="input-clean w-full px-3 py-2 text-sm mt-1" /></label>
             <label class="text-xs text-[#8a7a6a] sm:col-span-2">Rodapé do cupom
@@ -3795,6 +3825,31 @@ h1,h2,h3{letter-spacing:-.015em}
             <label class="inline-flex items-center gap-2 cursor-pointer"><input id="impAutoConfirmar" type="checkbox" class="toggle-check" role="switch" /> Imprimir ao confirmar (aceitar e preparar)</label>
             <label class="inline-flex items-center gap-2 cursor-pointer"><input id="impCortar" type="checkbox" class="toggle-check" role="switch" /> Cortar papel no fim (ESC/POS/QZ)</label>
             <label class="inline-flex items-center gap-2 cursor-pointer"><input id="impGaveta" type="checkbox" class="toggle-check" role="switch" /> Abrir gaveta de dinheiro (ESC/POS/QZ)</label>
+          </div>
+          <div class="tl-imp-guia" id="impGuiaOasis">
+            <h4>Teste guiado — Oásis OIA-8387 no PC Windows</h4>
+            <ol>
+              <li><b>Instale o QZ Tray gratuito</b> no PC do balcão: <a href="https://qz.io/" target="_blank" rel="noopener noreferrer"><b>qz.io</b></a> → Download → Windows. Deixe ele <b>abrir com o Windows</b> e rodando na bandeja. Quando este painel pedir permissão, toque <b>Allow</b> e marque <b>lembrar</b> (Remember this decision).
+                <span class="tl-imp-estado" id="guiaEstado1" aria-live="polite"></span></li>
+              <li><b>Ligue a impressora:</b> fonte na tomada, cabo <b>USB</b> no PC e papel térmico <b>58 mm</b> com a face sensível para o lado certo. No Windows (Configurações → Bluetooth e dispositivos → Impressoras), confira se ela aparece e imprima a <b>página de teste do Windows</b> (driver da caixa; se não houver, “Generic / Text Only” ou POS58).
+                <span class="tl-imp-estado" id="guiaEstado2" aria-live="polite"></span></li>
+              <li><b>Escolha a impressora pelo nome</b> que o QZ Tray enxerga:
+                <div class="flex flex-wrap items-end gap-2 mt-2">
+                  <button type="button" id="btnGuiaProcurar" class="btn-elastic btn-outline px-4 py-2.5 text-sm">Procurar impressoras no QZ Tray</button>
+                  <label class="text-xs text-[#5f4a3a]">Impressora encontrada
+                    <select id="impGuiaLista" class="input-clean w-full px-3 py-2 text-sm mt-1" disabled><option value="">— procure primeiro —</option></select></label>
+                </div>
+                <span class="tl-imp-estado" id="guiaEstado3" aria-live="polite"></span></li>
+              <li><b>Imprima o cupom de teste</b> e confira no papel: acentos <b>ç ã õ é</b>, régua de <b>32 colunas</b> sem cortar as laterais e o <b>corte manual</b> na serrilha. Saiu certo? Toque <b>Salvar impressora</b> aqui embaixo. Corte automático e gaveta só ligue depois, um de cada vez, testando.
+                <div class="mt-2"><button type="button" id="btnGuiaTeste" class="btn-elastic btn-accent px-4 py-2.5 text-sm">Imprimir cupom de teste (32 colunas)</button></div>
+                <span class="tl-imp-estado" id="guiaEstado4" aria-live="polite"></span>
+                <div class="tl-imp-conf" id="guiaConferencia">
+                  <label><input type="checkbox" id="guiaConfAcentos" /> Acentos saíram certos (ç ã õ é)</label>
+                  <label><input type="checkbox" id="guiaConfLargura" /> Largura certa: 32 colunas, sem cortar as laterais</label>
+                  <label><input type="checkbox" id="guiaConfCorte" /> Cortei o papel na mão, na serrilha</label>
+                </div>
+                <span class="tl-imp-estado" id="guiaEstadoConf" aria-live="polite"></span></li>
+            </ol>
           </div>
           <div>
             <div class="text-xs text-[#8a7a6a] mb-1">Prévia do cupom</div>
@@ -7798,6 +7853,14 @@ window.TropicalFirebase = (() => {
     document.getElementById('impressoraForm').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const cfg = lerFormImpressora(true);
+      if (cfg.preset === 'oasis-oia-8387' && cfg.largura !== 58) {
+        atualizarAvisoPreset();
+        const m = document.getElementById('impMsg');
+        if (m) m.textContent = 'Não salvei: o preset Oásis OIA-8387 é 58 mm e a largura está em 80 mm (cupom sairia cortado). Volte para 58 mm — ou troque o modelo se mudou de impressora.';
+        const av = document.getElementById('impAviso80');
+        if (av) av.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       const db = TropicalCore.loadDB();
       db.empresa = { ...db.empresa, impressora: cfg };
       if (!TropicalCore.saveDB(db, { origem: 'admin', tipo: 'IMPRESSORA_ATUALIZADA' })) { window.alert('Não foi possível salvar a impressora (armazenamento cheio?).'); return; }
@@ -8090,11 +8153,11 @@ window.TropicalFirebase = (() => {
     };
 
     /* ===== Impressora térmica ===== */
-    const IMP_PADRAO = { ativa: false, largura: 80, copias: 1, conexao: 'navegador', modelo: '', fonte: 12, cabecalho: 'TROPICAL LANCHES', rodape: 'Obrigado pela preferência!', autoReceber: false, autoConfirmar: false, cortar: true, gaveta: false };
+    const IMP_PADRAO = { ativa: false, largura: 80, copias: 1, conexao: 'navegador', modelo: '', nomeQZ: '', preset: '', fonte: 12, cabecalho: 'TROPICAL LANCHES', rodape: 'Obrigado pela preferência!', autoReceber: false, autoConfirmar: false, cortar: true, gaveta: false };
     function cfgImpressora(db) {
       db = db || TropicalCore.loadDB();
       const c = (db.empresa && db.empresa.impressora) || db.impressora || {};
-      return { ...IMP_PADRAO, ...c, largura: Number(c.largura) === 58 ? 58 : 80, copias: Math.max(1, Math.min(5, num(c.copias) || 1)), fonte: [11,12,14,16].includes(Number(c.fonte)) ? Number(c.fonte) : 12 };
+      return { ...IMP_PADRAO, ...c, largura: c.preset === 'oasis-oia-8387' ? 58 : (Number(c.largura) === 58 ? 58 : 80), /* preset Oasis: papel 58 sempre */ copias: Math.max(1, Math.min(5, num(c.copias) || 1)), fonte: [11,12,13,14,16].includes(Number(c.fonte)) ? Number(c.fonte) : 12, preset: c.preset === 'oasis-oia-8387' ? 'oasis-oia-8387' : '', nomeQZ: String(c.nomeQZ || '').trim().slice(0, 120), modelo: String(c.modelo || '').slice(0, 120) };
     }
     function quebrarLinhas(texto, col, indent) {
       indent = indent || '';
@@ -8140,6 +8203,13 @@ window.TropicalFirebase = (() => {
         add('Impressora: ' + (cfg.modelo || 'não informada'));
         add('Papel: ' + cfg.largura + 'mm - Cópias: ' + cfg.copias);
         add('Conexão: ' + cfg.conexao);
+        if (cfg.nomeQZ) add('Windows/QZ: ' + cfg.nomeQZ);
+        add('Largura: ' + col + ' colunas');
+        L.push('1234567890'.repeat(5).slice(0, col));
+        add('Acentos: ç ã õ é á í ó ú');
+        add('Ação, coração, pão, açúcar');
+        if (cfg.cortar) add('Corte automático: ligado');
+        else addCentro('--- corte aqui (manual) ---');
         add('Se você está lendo isto no papel, a impressora está funcionando!');
       } else {
         add('Pedido: ' + (p.id || ''));
@@ -8203,6 +8273,8 @@ window.TropicalFirebase = (() => {
         copias: Math.max(1, Math.min(5, num(g('impCopias').value) || 1)),
         conexao: g('impConexao').value,
         modelo: g('impModelo').value.trim(),
+        nomeQZ: g('impNomeQZ') ? g('impNomeQZ').value.trim() : '',
+        preset: g('impPreset') && g('impPreset').value === 'oasis-oia-8387' ? 'oasis-oia-8387' : '',
         fonte: Number(g('impFonte').value) || 12,
         cabecalho: g('impCabecalho').value.trim() || 'TROPICAL LANCHES',
         rodape: g('impRodape').value.trim(),
@@ -8221,12 +8293,178 @@ window.TropicalFirebase = (() => {
       g('impAtiva').checked = !!cfg.ativa; g('impLargura').value = String(cfg.largura);
       g('impCopias').value = cfg.copias; g('impConexao').value = cfg.conexao;
       g('impModelo').value = cfg.modelo || ''; g('impFonte').value = String(cfg.fonte);
+      if (g('impNomeQZ')) g('impNomeQZ').value = cfg.nomeQZ || '';
+      if (g('impPreset')) g('impPreset').value = cfg.preset || '';
+      atualizarAvisoPreset(); sincronizarGuiaLista();
       g('impCabecalho').value = cfg.cabecalho || ''; g('impRodape').value = cfg.rodape || '';
       g('impAutoReceber').checked = !!cfg.autoReceber; g('impAutoConfirmar').checked = !!cfg.autoConfirmar;
       g('impCortar').checked = cfg.cortar !== false; g('impGaveta').checked = !!cfg.gaveta;
       atualizarPreviewCupom();
       impressoraFormSujo = false;
     }
+    /* ===== IMPRESSORA-OASIS-20261226: preset + teste guiado ===== */
+    function atualizarAvisoPreset() {
+      const g = (id) => document.getElementById(id);
+      const preset = g('impPreset') && g('impPreset').value === 'oasis-oia-8387';
+      const badge = g('impPresetBadge'); if (badge) badge.hidden = !preset;
+      const aviso = g('impAviso80');
+      if (aviso) aviso.hidden = !(preset && g('impLargura') && g('impLargura').value === '80');
+      return preset;
+    }
+    function aplicarPresetOasis() {
+      const g = (id) => document.getElementById(id);
+      if (!g('impAtiva')) return;
+      const modeloAntes = g('impModelo').value || '';
+      g('impAtiva').checked = true;
+      g('impLargura').value = '58';
+      g('impCopias').value = 1;
+      g('impConexao').value = 'qz';
+      g('impModelo').value = 'Oásis OIA-8387';
+      /* Nome no Windows de outra impressora não serve: só mantém se já era Oásis. */
+      if (!/OIA-8387/i.test(modeloAntes) && g('impNomeQZ')) g('impNomeQZ').value = '';
+      g('impFonte').value = '13';
+      g('impAutoReceber').checked = true;
+      g('impAutoConfirmar').checked = false; /* evita cupom dobrado receber+confirmar */
+      g('impCortar').checked = false; /* guilhotina não confirmada: corte manual */
+      g('impGaveta').checked = false; /* RJ11 existe, mas gaveta só depois do teste */
+      if (g('impPreset')) g('impPreset').value = 'oasis-oia-8387';
+      impressoraFormSujo = true;
+      atualizarAvisoPreset(); atualizarPreviewCupom();
+      const msg = g('impPresetMsg');
+      if (msg) msg.textContent = '✓ Preset Oásis OIA-8387 aplicado no formulário: 58 mm (32 colunas), QZ Tray, fonte 13, 1 cópia, imprimir ao receber, corte e gaveta desligados. Faça o teste guiado aqui embaixo e depois toque “Salvar impressora”.';
+      const guia = g('impGuiaOasis');
+      if (guia) guia.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function estadoGuia(id, texto, tipo) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = texto || '';
+      el.className = 'tl-imp-estado' + (tipo ? ' ' + tipo : '');
+    }
+    function sincronizarGuiaLista() {
+      const lista = document.getElementById('impGuiaLista');
+      const nome = document.getElementById('impNomeQZ');
+      if (!lista || !nome || !nome.value) return;
+      if ([...lista.options].some((o) => o.value === nome.value)) lista.value = nome.value;
+    }
+    async function guiaProcurarImpressoras(btn) {
+      const lista = document.getElementById('impGuiaLista');
+      if (btn) btn.disabled = true;
+      estadoGuia('guiaEstado1', 'Procurando o QZ Tray neste computador…');
+      estadoGuia('guiaEstado3', '');
+      try {
+        const ligou = await conectarQZ();
+        if (!ligou.ok) {
+          estadoGuia('guiaEstado1', '✕ ' + msgQZErro(ligou), 'erro');
+          estadoGuia('guiaEstado3', 'Sem o QZ Tray respondendo não dá para listar impressoras. Instale/abra o QZ Tray (passo 1) e procure de novo.', 'erro');
+          return;
+        }
+        estadoGuia('guiaEstado1', '✓ QZ Tray respondeu neste computador.', 'ok');
+        let nomes = [];
+        try { nomes = nomesQZ(await comTimeoutQZ(window.qz.printers.find(), 10000)); }
+        catch (e) {
+          estadoGuia('guiaEstado3', '✕ O QZ Tray respondeu, mas falhou ao listar as impressoras. Feche e abra o QZ Tray e procure de novo.', 'erro');
+          return;
+        }
+        if (!nomes.length) {
+          estadoGuia('guiaEstado2', '✕ Impressora não achada: o QZ Tray não enxerga nenhuma impressora neste PC.', 'erro');
+          estadoGuia('guiaEstado3', 'Confira: impressora ligada na fonte, cabo USB conectado, papel 58 mm e ela aparecendo no Windows (passo 2). Depois procure de novo.', 'erro');
+          if (lista) { lista.innerHTML = '<option value="">— nenhuma impressora achada —</option>'; lista.disabled = true; }
+          return;
+        }
+        estadoGuia('guiaEstado2', '✓ O PC enxerga ' + nomes.length + ' impressora(s).', 'ok');
+        const virtual = (n) => /print to pdf|xps|onenote|fax|pdf/i.test(n);
+        if (lista) {
+          lista.innerHTML = '';
+          if (nomes.length > 1 || virtual(nomes[0])) { /* nao escolhe sozinho: pode ser PDF */
+            const ph = document.createElement('option');
+            ph.value = ''; ph.textContent = '— escolha a Oásis na lista —';
+            lista.appendChild(ph);
+          }
+          nomes.forEach((n) => {
+            const o = document.createElement('option');
+            o.value = n; o.textContent = n; lista.appendChild(o);
+          });
+          lista.disabled = false;
+          const atual = document.getElementById('impNomeQZ');
+          if (atual && nomes.includes(atual.value)) lista.value = atual.value;
+          else if (nomes.length === 1 && !virtual(nomes[0])) lista.value = nomes[0];
+          if (lista.value && atual) { atual.value = lista.value; impressoraFormSujo = true; }
+        }
+        if (nomes.length === 1 && virtual(nomes[0])) {
+          estadoGuia('guiaEstado3', '⚠️ Só achei impressora virtual (“' + nomes[0] + '”) — a Oásis não apareceu neste PC. Confira fonte/USB/driver no Windows (passo 2) e procure de novo; não salve o PDF como impressora do balcão.', 'erro');
+          return;
+        }
+        estadoGuia('guiaEstado3', '✓ Escolha a Oásis pelo nome na lista' +
+          (lista && lista.value ? ' (selecionada: “' + lista.value + '”)' : '') +
+          ' e imprima o cupom de teste no passo 4.', 'ok');
+      } finally { if (btn) btn.disabled = false; }
+    }
+    async function guiaImprimirTeste(btn) {
+      const cfg = lerFormImpressora(false) || cfgImpressora();
+      const lista = document.getElementById('impGuiaLista');
+      if (lista && lista.value) cfg.nomeQZ = lista.value;
+      cfg.conexao = 'qz'; cfg.copias = 1;
+      cfg.cortar = false; cfg.gaveta = false; /* teste nunca corta nem abre gaveta */
+      if (cfg.preset === 'oasis-oia-8387' && cfg.largura !== 58) {
+        atualizarAvisoPreset();
+        estadoGuia('guiaEstado4', '✕ Não imprimi: o preset Oásis é 58 mm e a largura está em 80 mm. Volte para 58 mm e teste de novo.', 'erro');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      estadoGuia('guiaEstado4', 'Enviando o cupom de teste pelo QZ Tray…');
+      try {
+        const texto = cupomTexto(null, cfg, TropicalCore.loadDB());
+        const resultado = await imprimirViaQZ(texto, cfg);
+        if (resultado.ok) {
+          estadoGuia('guiaEstado1', '✓ QZ Tray respondeu neste computador.', 'ok');
+          estadoGuia('guiaEstado4', '✓ Cupom de teste enviado para “' + resultado.nome + '”. Confira no papel os acentos ç ã õ é, a régua de 32 colunas e corte na mão. Depois marque a conferência e toque “Salvar impressora”.', 'ok');
+        } else {
+          estadoGuia('guiaEstado4', '✕ ' + msgQZErro(resultado, cfg) + ' Nada foi impresso pelo navegador neste teste guiado.', 'erro');
+          if (resultado.motivo === 'qz' || resultado.motivo === 'script')
+            estadoGuia('guiaEstado1', '✕ ' + msgQZErro(resultado, cfg), 'erro');
+          if (resultado.motivo === 'impressora')
+            estadoGuia('guiaEstado3', '✕ ' + msgQZErro(resultado, cfg), 'erro');
+        }
+      } finally { if (btn) btn.disabled = false; }
+    }
+    function conferirGuia() {
+      const ids = ['guiaConfAcentos', 'guiaConfLargura', 'guiaConfCorte'];
+      const tudo = ids.every((id) => { const el = document.getElementById(id); return el && el.checked; });
+      estadoGuia('guiaEstadoConf', tudo
+        ? '✓ Tudo conferido no papel! Toque “Salvar impressora” para valer. Corte automático e gaveta continuam desligados até você testar um de cada vez.'
+        : '', tudo ? 'ok' : '');
+    }
+    (function ligarPresetOasis() {
+      const g = (id) => document.getElementById(id);
+      if (g('btnPresetOasis')) g('btnPresetOasis').addEventListener('click', aplicarPresetOasis);
+      if (g('btnGuiaProcurar')) g('btnGuiaProcurar').addEventListener('click', (ev) => guiaProcurarImpressoras(ev.currentTarget));
+      if (g('btnGuiaTeste')) g('btnGuiaTeste').addEventListener('click', (ev) => guiaImprimirTeste(ev.currentTarget));
+      if (g('impLargura')) g('impLargura').addEventListener('change', atualizarAvisoPreset);
+      if (g('impModelo')) g('impModelo').addEventListener('input', () => {
+        /* Trocou de impressora: preset Oasis sai (senao 80mm ficava preso). */
+        if (g('impPreset') && g('impPreset').value === 'oasis-oia-8387' && !/OIA-8387/i.test(g('impModelo').value || '')) {
+          g('impPreset').value = ''; atualizarAvisoPreset();
+          const msg = g('impPresetMsg');
+          if (msg) msg.textContent = 'Preset Oásis removido porque o modelo mudou. Configure a nova impressora e salve.';
+        }
+      });
+      if (g('impGuiaLista')) g('impGuiaLista').addEventListener('change', (ev) => {
+        const nome = g('impNomeQZ');
+        if (nome) nome.value = ev.target.value;
+        impressoraFormSujo = true;
+        estadoGuia('guiaEstado3', ev.target.value
+          ? '✓ Impressora escolhida: “' + ev.target.value + '”. Agora imprima o cupom de teste no passo 4.'
+          : '', ev.target.value ? 'ok' : '');
+      });
+      ['guiaConfAcentos', 'guiaConfLargura', 'guiaConfCorte'].forEach((id) => {
+        if (g(id)) g(id).addEventListener('change', conferirGuia);
+      });
+      atualizarAvisoPreset();
+    })();
+    window.__tlImpressoraOasis = { aplicarPresetOasis, guiaProcurarImpressoras, guiaImprimirTeste, cupomTexto, cfgImpressora, lerFormImpressora, textoParaHexCP850 };
+    /* IMPRESSORA-OASIS-20261226:fim */
+
     /* Impressão automática deduplicada por pedido+motivo, com registro
        persistente (recarregar a página não reimprime) e fila pós-login. */
     const IMPRESSOS_KEY = 'tropical_impressos_auto_v1';
@@ -8262,7 +8500,7 @@ window.TropicalFirebase = (() => {
     }
     /* Acentos no modo raw: ESC/POS codepage PC850 + bytes em hex (QZ raw/hex). */
     function textoParaHexCP850(texto) {
-      const mapa = { 'á':0xA0,'é':0x82,'í':0xA1,'ó':0xA2,'ú':0xA3,'à':0x85,'è':0x8A,'ì':0x8D,'ò':0x95,'ù':0x97,'â':0x83,'ê':0x88,'î':0x8C,'ô':0x93,'û':0x96,'ã':0xC6,'õ':0xE4,'ç':0x87,'Á':0xB5,'É':0x90,'Í':0xD6,'Ó':0xE0,'Ú':0xE9,'À':0xB7,'Â':0xB6,'Ê':0xD2,'Ô':0xE2,'Ã':0xC7,'Õ':0xE5,'Ç':0x80,'º':0xA7,'ª':0xA6,'•':0x2D,'–':0x2D,'—':0x2D,'“':0x22,'”':0x22,"‘":0x27,"’":0x27 };
+      const mapa = { 'á':0xA0,'é':0x82,'í':0xA1,'ó':0xA2,'ú':0xA3,'à':0x85,'è':0x8A,'ì':0x8D,'ò':0x95,'ù':0x97,'â':0x83,'ê':0x88,'î':0x8C,'ô':0x93,'û':0x96,'ã':0xC6,'õ':0xE4,'ç':0x87,'Á':0xB5,'É':0x90,'Í':0xD6,'Ó':0xE0,'Ú':0xE9,'À':0xB7,'Â':0xB6,'Ê':0xD2,'Ô':0xE2,'Ã':0xC7,'Õ':0xE5,'Ç':0x80,'º':0xA7,'ª':0xA6,'ü':0x81,'Ü':0x9A,'°':0xF8,'ñ':0xA4,'Ñ':0xA5,'ä':0x84,'ë':0x89,'ï':0x8B,'ö':0x94,'ÿ':0x98,'Ä':0x8E,'Ö':0x99,'•':0x2D,'–':0x2D,'—':0x2D,'“':0x22,'”':0x22,"‘":0x27,"’":0x27 };
       let hex = '1B401B7402'; /* ESC @ (init) + ESC t 2 (PC850) */
       for (const ch of String(texto)) {
         const code = ch.codePointAt(0);
@@ -8271,26 +8509,76 @@ window.TropicalFirebase = (() => {
       }
       return hex;
     }
-    async function imprimirViaQZ(texto, cfg) {
+    /* IMPRESSORA-OASIS-20261226: erros do QZ por motivo, em português.
+       motivo: script | qz (não responde) | impressora (não achada) | imprimir */
+    function comTimeoutQZ(promessa, ms) {
+      return Promise.race([promessa, new Promise((_, rej) =>
+        setTimeout(() => rej(new Error('tempo esgotado esperando o QZ Tray')), ms))]);
+    }
+    function nomesQZ(achado) {
+      if (typeof achado === 'string') return achado ? [achado] : [];
+      if (Array.isArray(achado)) return achado.filter((n) => typeof n === 'string' && n);
+      return [];
+    }
+    function escolherNomeQZ(achado, buscado) {
+      const nomes = nomesQZ(achado);
+      if (!nomes.length) return '';
+      const exato = nomes.find((n) => n.toLowerCase() === String(buscado).toLowerCase());
+      return exato || nomes[0];
+    }
+    async function conectarQZ() {
       const carregou = await carregarScriptQZ();
       if (!carregou || typeof window.qz === 'undefined') return { ok: false, motivo: 'script' };
       try {
-        if (!window.qz.websocket.isActive()) await window.qz.websocket.connect();
-        const nome = cfg.modelo ? await window.qz.printers.find(cfg.modelo) : await window.qz.printers.getDefault();
+        if (!window.qz.websocket.isActive())
+          await comTimeoutQZ(window.qz.websocket.connect(), 10000);
+        return { ok: true };
+      } catch (e) { console.warn('QZ Tray não respondeu', e); return { ok: false, motivo: 'qz', erro: e }; }
+    }
+    async function imprimirViaQZ(texto, cfg) {
+      const ligou = await conectarQZ();
+      if (!ligou.ok) return ligou;
+      /* Quem o QZ procura é o nome no Windows (nomeQZ). No preset Oásis o
+         modelo é só descrição — procurar "Oásis OIA-8387" falharia se o
+         Windows chamou a impressora de POS58/Generic. Sem nome: padrão. */
+      const buscado = String(cfg.nomeQZ || '').trim() ||
+        (cfg.preset === 'oasis-oia-8387' ? '' : String(cfg.modelo || '').trim());
+      let nome = '';
+      try {
+        nome = buscado
+          ? escolherNomeQZ(await comTimeoutQZ(window.qz.printers.find(buscado), 10000), buscado)
+          : (await comTimeoutQZ(window.qz.printers.getDefault(), 10000)) || '';
+      } catch (e) {
+        console.warn('QZ Tray: impressora não achada', e);
+        return { ok: false, motivo: buscado ? 'impressora' : 'qz', buscado, erro: e };
+      }
+      if (!nome) return { ok: false, motivo: 'impressora', buscado };
+      try {
         const config = window.qz.configs.create(nome);
         let hex = textoParaHexCP850(texto + '\n\n\n');
         if (cfg.gaveta) hex += '1B700019FA';
         if (cfg.cortar) hex += '1D564200';
         const arr = [];
         for (let i = 0; i < cfg.copias; i++) arr.push({ type: 'raw', format: 'hex', data: hex });
-        await window.qz.print(config, arr);
-        return { ok: true };
-      } catch (e) { console.warn('QZ Tray falhou', e); return { ok: false, motivo: 'conexao', erro: e }; }
+        await comTimeoutQZ(window.qz.print(config, arr), 15000);
+        return { ok: true, nome };
+      } catch (e) { console.warn('QZ Tray: falhou ao imprimir', e); return { ok: false, motivo: 'imprimir', nome, erro: e }; }
+    }
+    function msgQZErro(resultado, cfg) {
+      cfg = cfg || {};
+      const buscado = (resultado && resultado.buscado) || cfg.nomeQZ || cfg.modelo || '';
+      if (resultado && resultado.motivo === 'script')
+        return 'Não consegui carregar o QZ Tray neste painel. Recarregue a página e tente de novo.';
+      if (resultado && resultado.motivo === 'impressora')
+        return buscado
+          ? 'Impressora não achada no QZ Tray: “' + buscado + '”. Confira se ela está ligada no USB, se o Windows reconhece e escolha o nome certo no teste guiado (passo 3).'
+          : 'Nenhuma impressora achada no QZ Tray. Confira se a Oásis está ligada no USB, se o Windows reconhece e escolha o nome no teste guiado (passo 3).';
+      if (resultado && resultado.motivo === 'imprimir')
+        return 'O QZ Tray achou a impressora, mas falhou ao imprimir. Confira papel 58 mm, tampa fechada e se ela não está pausada/offline no Windows.';
+      return 'QZ Tray não respondeu: abra o programa QZ Tray no computador do balcão (ele precisa estar rodando), aceite Allow + lembrar e tente de novo.';
     }
     function msgQZFalhou(resultado) {
-      return resultado && resultado.motivo === 'script'
-        ? 'Não consegui carregar o QZ Tray (sem internet?). Abrindo a janela de impressão do navegador — escolha a impressora térmica.'
-        : 'QZ Tray não respondeu: abra o programa QZ Tray no computador do balcão e confira a impressora. Abrindo a janela de impressão do navegador.';
+      return msgQZErro(resultado) + ' Abrindo a janela de impressão do navegador.';
     }
     async function imprimirPedido(p, opts) {
       opts = opts || {};
@@ -8350,6 +8638,11 @@ window.TropicalFirebase = (() => {
     }
     window.imprimirTeste = async (btn) => {
       const cfg = lerFormImpressora(false) || cfgImpressora();
+      if (cfg.preset === 'oasis-oia-8387' && cfg.largura !== 58) {
+        atualizarAvisoPreset();
+        document.getElementById('impMsg').textContent = 'Não imprimi: o preset Oásis é 58 mm e a largura está em 80 mm. Volte para 58 mm e teste de novo.';
+        return;
+      }
       const db = TropicalCore.loadDB();
       const texto = cupomTexto(null, cfg, db);
       let viaQZ = false;
@@ -12520,5 +12813,48 @@ C.resumoDia=resumoDia;C.itensFotoRepetida=itensFotoRepetida;C.escalar=escalar;C.
 })();
 </script>
 <!-- CONSELHO-20261225 fim (adm) -->
+
+<!-- UIUX-20261226:inicio (adm: caixa de icones em lista limpa, referencia Before/After do Fabio) -->
+<style>
+  /* Lista limpa: icone a esquerda, texto, seta >, divisorias, respiro.
+     Identidade Food Dash (pessego/laranja), Operate legivel. */
+  #navAdm{display:flex!important;flex-direction:column!important;gap:0!important;
+    overflow-x:visible!important;background:#fff!important;padding:14px 14px 10px!important;
+    border-color:var(--fd-line,#f3d9c2)!important}
+  #navAdm>div:first-child{padding:2px 6px 14px!important;margin:0!important}
+  #navAdm .nav-btn{flex:none!important;width:100%!important;max-width:none!important;
+    display:flex!important;flex-direction:row!important;align-items:center!important;
+    justify-content:flex-start!important;text-align:left!important;gap:14px!important;
+    min-height:58px!important;padding:10px 8px!important;border-radius:0!important;
+    border:none!important;border-bottom:1px solid #f6e3d3!important;background:transparent!important;
+    box-shadow:none!important;font-size:16px!important;font-weight:650!important;
+    color:var(--fd-ink,#3b2a20)!important;white-space:nowrap}
+  #navAdm .nav-btn:last-child{border-bottom:none!important}
+  #navAdm .nav-btn i{width:40px!important;height:40px!important;flex:none!important;
+    display:inline-grid!important;place-items:center!important;border-radius:999px!important;
+    background:#fff1e6!important;color:#c2570b!important;font-size:16px!important}
+  #navAdm .nav-btn::after{content:"›";margin-left:auto;font-size:24px;line-height:1;
+    color:#c9a582;font-weight:400;padding-left:8px}
+  #navAdm .nav-btn:hover{background:#fff7ee!important}
+  #navAdm .nav-btn.active{background:#ffe9d9!important;color:var(--fd-ink,#3b2a20)!important;
+    border-radius:16px!important;border-bottom-color:transparent!important;
+    box-shadow:inset 4px 0 0 #ff7a1a!important}
+  #navAdm .nav-btn.active i{background:#ff7a1a!important;color:#3b2a20!important}
+  #navAdm .nav-btn.active::after{color:#c2570b}
+  #navAdm .nav-btn:focus-visible{outline:3px solid #ff7a1a;outline-offset:-3px}
+  #navAdm #kdsCount,#navAdm #badgePedidosNovo{flex:none!important;margin-left:auto!important}
+  #navAdm .nav-btn:has(#kdsCount)::after,#navAdm .nav-btn:has(#badgePedidosNovo.visivel)::after{margin-left:0}
+  #navAdm #kdsCount{background:#ff7a1a!important;color:#3b2a20!important;
+    min-width:26px;height:26px;display:inline-grid;place-items:center;
+    border-radius:999px;font-size:13px!important;font-weight:800;padding:0 7px!important}
+  #navAdm #btnSairAdm{color:#b3261e!important;margin-top:auto!important}
+  #navAdm #btnSairAdm i{background:#fdecea!important;color:#b3261e!important}
+  @media(min-width:1024px){#navAdm{width:300px!important;min-height:100vh}}
+  @media(max-width:1023px){
+    #navAdm .nav-btn{min-height:56px!important;font-size:15.5px!important}
+    #btnSairAdm{margin-top:0!important}
+  }
+</style>
+<!-- UIUX-20261226:fim (adm) -->
 </body>
 </html>
