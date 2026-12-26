@@ -3282,15 +3282,7 @@ window.TropicalFirebase = (() => {
     } catch (_) { return null; }
   }
 
-  /* Cupom com limite (2a rejeicao 25/12/2026): contagem + RESERVA atomica.
-     Codigo sempre MAIUSCULO na gravacao e na contagem (query maiusculo +
-     minusculo legado, sem duplicar doc). Reserva em tl_cupom_reservas:
-     vagas deterministicas total/telefone/aparelho ocupadas numa transacao
-     CAS (exists:false p/ vaga nova, updateTime p/ vaga expirada) — na
-     corrida so 1 ganha. Reserva expira (20 min na sacola; 48h confirmada
-     no pedido, depois o pedido gravado e quem conta). Aparelho (uid)
-     checado SEMPRE que ha limite por telefone, com ou sem telefone.
-     Erro/offline LANCA: nunca finge que validou/reservou. */
+  
   const codCupom = (c) => String(c || '').trim().toUpperCase();
   const sanId = (v) => String(v || '').replace(/[^A-Za-z0-9_-]/g, '_');
   async function nuvemPronta() {
@@ -11015,5 +11007,8 @@ else iniciar();
 })();
 </script>
 <!-- CONSELHO-20261225 fim (cliente) -->
+
+<!-- UIUX-20261226:inicio --><style>#firebaseStatus{display:none!important}body.tl-sync-problema #firebaseStatus{display:block!important}.tl-logo-wrap{position:relative;display:inline-flex}#tlPontoLoja{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;min-width:0!important;min-height:0!important;border-radius:999px;border:3px solid #fff7ee;background:#9a8f84;padding:0;z-index:2}#tlPontoLoja.aberta{background:#1e9e4a}#tlPontoLoja.fechada{background:#d92d20}</style><script>(function(){'use strict';function pintar(){var b=document.getElementById('tlPontoLoja');if(!b)return;var aberta=true,rotulo='Aberto agora';try{var st=estadoLoja(TropicalCore.loadDB().empresa,new Date());aberta=!!st.aberta;rotulo=(aberta?'Aberto agora':'Fechado')+(st.selo&&!/Abert|Fechad/.test(st.selo)?' — '+st.selo.replace(/^[^\wÀ-ÿ]+/,''):'');}catch(_){}b.classList.toggle('aberta',aberta);b.classList.toggle('fechada',!aberta);b.title=rotulo;b.setAttribute('aria-label',rotulo);b.dataset.aberta=aberta?1:0;}function montar(){var logo=document.getElementById('logoTropical');if(!logo){setTimeout(montar,500);return;}if(document.getElementById('tlPontoLoja'))return;var w=document.createElement('span');w.className='tl-logo-wrap';logo.parentNode.insertBefore(w,logo);w.appendChild(logo);var b=document.createElement('button');b.type='button';b.id='tlPontoLoja';w.appendChild(b);b.onclick=function(){document.getElementById('seloLoja')?.scrollIntoView({behavior:'smooth',block:'center'});};pintar();}function vigiar(){var el=document.getElementById('firebaseStatus');if(!el){setTimeout(vigiar,600);return;}var av=function(){var txt=el.textContent||'';document.body.classList.toggle('tl-sync-problema',/erro|offline|aguardando|pendente|configurado|ligando|conectando/i.test(txt)&&!/conectado|🟢 Online/i.test(txt));};av();new MutationObserver(av).observe(el,{childList:true,characterData:true,subtree:true});}function iniciar(){montar();vigiar();setInterval(pintar,30000);var s=document.getElementById('seloLoja');if(s)new MutationObserver(pintar).observe(s,{childList:true,characterData:true,subtree:true});}iniciar();})();</script>
+<!-- UIUX-20261226:fim (cliente) -->
 </body>
 </html>
