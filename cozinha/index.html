@@ -6996,17 +6996,152 @@ window.TropicalFirebase = (() => {
     function telefonePedido(p) { return p.tel || p.telefone || p.whatsapp || p.telefoneCliente || p.celular || ''; }
     function qtdItem(i) { const q = Math.floor(num(i.qtd ?? i.quantidade)); return q >= 1 ? Math.min(q, 999) : 1; }
     function precoItem(i) { return Math.max(0, num(i.preco ?? i.valor ?? i.precoUnitario)); }
+    /* ===== Conferencia do pedido (seguranca-20261227) =====
+       Recalcula itens - desconto + taxa e confere o preco de cada item
+       contra o cardapio ATUAL. Divergencia so SINALIZA no card/cupom
+       (nao bloqueia nem muda o pedido): preco pode ter mudado depois
+       que o cliente pediu; quem decide e o dono, antes de preparar. */
+    function modalidadePedidoConf(p) {
+      return String((p && (p.modalidade || p.tipo || p.tipoEntrega || p.modo || p.canal)) || '').trim();
+    }
+    function ehEntregaConf(p) {
+      const m = modalidadePedidoConf(p).toLowerCase();
+      if (m.includes('entrega') || m.includes('delivery')) return true;
+      if (m.includes('mesa') || m.includes('balc') || m.includes('retir')) return false;
+      return tipoPedido(p) === 'Delivery';
+    }
+    function precoCatalogoItemConf(prod, item) {
+      const montavel = prod.montavel === true || /jantinha/i.test(prod.nome || '');
+      const meiaInteira = prod.meiaInteira === true || montavel;
+      const detalhe = Array.isArray(item.opcoesDetalhe) ? item.opcoesDetalhe : [];
+      const escT = detalhe.find(e => e && e.grupo === 'Tamanho');
+      const tamanho = String(item.tamanho || (escT && escT.nome) || '').trim().toUpperCase();
+      let base = num(prod.preco);
+      if (tamanho === 'MEIA' || tamanho === 'INTEIRA') {
+        if (!meiaInteira) return { erro: 'tamanho ' + tamanho + ' nao existe neste item' };
+        if (tamanho === 'MEIA') {
+          const m = num(prod.precoMeia);
+          base = m > 0 ? m : Math.round(base * 50) / 100;
+        }
+      } else if (tamanho) return { erro: 'tamanho "' + tamanho + '" desconhecido' };
+      const jantinha = { 'Feijão': ['Feijão de caldo', 'Feijão tropeiro'],
+        'Acompanhamento': ['Purê', 'Batata'], 'Carne': ['Carne bovina', 'Frango'] };
+      let acrescimo = 0;
+      for (const e of detalhe) {
+        if (!e || e.grupo === 'Tamanho') continue;
+        if (montavel && jantinha[e.grupo]) {
+          if (!jantinha[e.grupo].includes(e.nome))
+            return { erro: 'opcao "' + e.nome + '" nao existe em ' + e.grupo };
+          continue;
+        }
+        const grupo = (Array.isArray(prod.grupos) ? prod.grupos : [])
+          .find(g => g && String(g.grupo) === String(e.grupo));
+        const oficial = grupo && Array.isArray(grupo.opcoes)
+          ? grupo.opcoes.find(o => o && String(o.nome) === String(e.nome)) : null;
+        if (!oficial) return { erro: 'opcao "' + e.nome + '" nao esta no cardapio atual' };
+        acrescimo += Math.max(0, num(oficial.preco));
+      }
+      return { preco: Math.round((base + acrescimo) * 100) / 100 };
+    }
+    function conferenciaPedido(p, produtos) {
+      const linhas = [];
+      if (!p || typeof p !== 'object') return ['Pedido sem dados para conferir.'];
+      const itens = Array.isArray(p.itens) ? p.itens : [];
+      if (!itens.length) linhas.push('Pedido sem itens registrados — confira antes de preparar.');
+      if (itens.length > 50) linhas.push('Pedido com ' + itens.length + ' linhas de itens (padrao do site: ate 50) — confira.');
+      const ativo = !['Cancelado', 'Entrega concluída'].includes(statusNorm(p));
+      let subItens = 0;
+      itens.forEach((i, idx) => {
+        if (!i || typeof i !== 'object') {
+          linhas.push('Item ' + (idx + 1) + ' invalido no pedido — confira antes de preparar.');
+          return;
+        }
+        const qtdBruta = Number(i.qtd ?? i.quantidade);
+        const precoBruto = Number(i.preco ?? i.valor ?? i.precoUnitario);
+        if (!Number.isInteger(qtdBruta) || qtdBruta < 1 || qtdBruta > 20)
+          linhas.push('Quantidade fora do padrao em "' + (i.nome || 'item') + '": ' +
+            String(i.qtd ?? i.quantidade) + ' (o site permite de 1 a 20 por item).');
+        if (!Number.isFinite(precoBruto) || precoBruto < 0)
+          linhas.push('Preco invalido em "' + (i.nome || 'item') + '" — confira antes de cobrar.');
+        subItens += precoItem(i) * qtdItem(i);
+        if (ativo && Array.isArray(produtos)) {
+          const prod = produtos.find(x => String(x.id) === String(i.id ?? i.produtoId));
+          if (!prod) {
+            linhas.push('"' + (i.nome || 'Item') + '" nao esta no cardapio atual — confira antes de preparar/cobrar.');
+          } else {
+            if (prod.ativo === false || prod.visivel === false || prod.oculto === true)
+              linhas.push('"' + prod.nome + '" esta oculto no cardapio atual — confira antes de preparar.');
+            const esp = precoCatalogoItemConf(prod, i);
+            if (esp.erro)
+              linhas.push('Opcao de "' + prod.nome + '" nao confere com o cardapio atual (' + esp.erro + ') — confira antes de preparar.');
+            else if (Number.isFinite(precoBruto) && Math.abs(precoBruto - esp.preco) > 0.01)
+              linhas.push('Preco de "' + prod.nome + '" no pedido: ' + TropicalCore.fmtBRL(precoBruto) +
+                '; no cardapio atual: ' + TropicalCore.fmtBRL(esp.preco) +
+                ' — confira antes de preparar/cobrar (o preco pode ter mudado depois do pedido).');
+          }
+        }
+      });
+      subItens = Math.round(subItens * 100) / 100;
+      if (itens.length && 'subtotal' in p && Math.abs(num(p.subtotal) - subItens) > 0.01)
+        linhas.push('Subtotal gravado ' + TropicalCore.fmtBRL(num(p.subtotal)) +
+          ' difere da soma dos itens ' + TropicalCore.fmtBRL(subItens) + '.');
+      const desconto = num(p.desconto);
+      if (desconto < 0 || desconto > subItens + 0.01)
+        linhas.push('Desconto gravado ' + TropicalCore.fmtBRL(desconto) +
+          ' nao confere com a soma dos itens ' + TropicalCore.fmtBRL(subItens) + ' — confira o cupom/combo.');
+      const taxa = num(p.taxaEntrega ?? p.taxa);
+      const entrega = ehEntregaConf(p);
+      if (entrega && (taxa < 0 || taxa > 200))
+        linhas.push('Taxa de entrega fora do padrao: ' + TropicalCore.fmtBRL(taxa) + ' — confira.');
+      if (!entrega && taxa !== 0)
+        linhas.push('Taxa de entrega ' + TropicalCore.fmtBRL(taxa) +
+          ' em pedido de mesa/retirada — confira (taxa so no delivery).');
+      const esperado = Math.round((Math.max(0, subItens - Math.min(Math.max(desconto, 0), subItens)) +
+        (entrega ? Math.max(0, taxa) : 0)) * 100) / 100;
+      if (itens.length && 'total' in p && Math.abs(num(p.total) - esperado) > 0.01)
+        linhas.push('Total gravado ' + TropicalCore.fmtBRL(num(p.total)) +
+          ' difere do recalculado ' + TropicalCore.fmtBRL(esperado) + ' (itens - desconto + taxa).');
+      const mod = modalidadePedidoConf(p);
+      if (mod && !/^(entrega|delivery|balcão|balcao|retirada|mesa \d{1,2})$/i.test(mod))
+        linhas.push('Modalidade fora do padrao: "' + mod + '" — confira.');
+      const mm = /^mesa (\d{1,2})$/i.exec(mod);
+      if (mm && (Number(mm[1]) < 1 || Number(mm[1]) > 20))
+        linhas.push('Mesa fora das mesas 1 a 20: "' + mod + '" — confira.');
+      if (mm && p.mesa != null && Number(p.mesa) !== Number(mm[1]))
+        linhas.push('Mesa do pedido (' + p.mesa + ') difere da modalidade (' + mod + ') — confira.');
+      const pag = String(p.pagamento || '').trim();
+      if (entrega && pag && !['PIX', 'Pix', 'Crédito', 'Débito', 'Dinheiro'].includes(pag))
+        linhas.push('Pagamento fora do padrao no delivery: "' + pag + '" — confira.');
+      if (!entrega && mod && pag && pag !== 'Pagamento no balcão')
+        linhas.push('Pagamento "' + pag + '" em mesa/retirada — pela regra da loja, mesa/retirada e ' +
+          '"Pagamento no balcão" (Pix/cartao/dinheiro so no delivery). Confira.');
+      return linhas;
+    }
+    function conferenciaPedidoHtml(p, produtos) {
+      const linhas = conferenciaPedido(p, produtos);
+      if (!linhas.length) return '';
+      return '<div data-conferencia-pedido style="background:#fef2f2;border:1px solid #fca5a5;' +
+        'color:#7f1d1d;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.45">' +
+        '<strong>⚠️ Conferir este pedido</strong>' +
+        '<ul style="margin:6px 0 0;padding-left:18px">' +
+        linhas.slice(0, 6).map(l => '<li>' + esc(l) + '</li>').join('') +
+        (linhas.length > 6 ? '<li>e mais ' + (linhas.length - 6) + ' conferencia(s).</li>' : '') +
+        '</ul></div>';
+    }
+    window.__tlConferenciaPedido = conferenciaPedido;
     function totalPedido(p) {
-      const subtotal = num(p.subtotal);
-      if (subtotal > 0) {
-        const taxaSub = tipoPedido(p) === 'Delivery' ? num(p.taxaEntrega ?? p.taxa) : 0;
-        return Math.round((subtotal + taxaSub) * 100) / 100;
+      const itens = Array.isArray(p.itens) ? p.itens : [];
+      const subItens = itens.reduce((a, i) =>
+        a + precoItem(i && typeof i === 'object' ? i : {}) *
+            qtdItem(i && typeof i === 'object' ? i : {}), 0);
+      const base = subItens > 0 ? subItens : num(p.subtotal);
+      if (base > 0 || itens.length) {
+        const desconto = Math.min(Math.max(num(p.desconto), 0), base);
+        const taxa = ehEntregaConf(p) ? Math.max(0, num(p.taxaEntrega ?? p.taxa)) : 0;
+        return Math.round((Math.max(0, base - desconto) + taxa) * 100) / 100;
       }
       const t = num(p.total);
-      if (t > 0) return t;
-      const itens = (Array.isArray(p.itens) ? p.itens : []).reduce((a, i) => a + precoItem(i) * qtdItem(i), 0);
-      const taxa = tipoPedido(p) === 'Delivery' ? num(p.taxaEntrega ?? p.taxa) : 0;
-      return itens + taxa;
+      return t > 0 ? t : 0;
     }
     function achatarOpcao(v) {
       if (v === null || v === undefined || v === '' || v === false) return '';
@@ -8246,15 +8381,22 @@ window.TropicalFirebase = (() => {
         });
         L.push(linha);
         const subItens = (Array.isArray(p.itens) ? p.itens : [])
-          .reduce((a, i) => a + precoItem(i) * qtdItem(i), 0);
+          .reduce((a, i) => a + precoItem(i && typeof i === 'object' ? i : {}) *
+              qtdItem(i && typeof i === 'object' ? i : {}), 0);
         const sub = subItens > 0 ? subItens : num(p.subtotal);
-        const taxa = tipoPedido(p) === 'Delivery' ? num(p.taxaEntrega ?? p.taxa) : 0;
-        const totalCupom = sub > 0 ? Math.round((sub + taxa) * 100) / 100 : totalPedido(p);
+        const descontoCupom = Math.min(Math.max(num(p.desconto), 0), sub);
+        const taxa = ehEntregaConf(p) ? Math.max(0, num(p.taxaEntrega ?? p.taxa)) : 0;
+        const totalCupom = sub > 0
+          ? Math.round((Math.max(0, sub - descontoCupom) + taxa) * 100) / 100
+          : totalPedido(p);
         if (sub > 0) addValor('Subtotal:', TropicalCore.fmtBRL(sub));
+        if (descontoCupom > 0) addValor('Desconto:', '-' + TropicalCore.fmtBRL(descontoCupom));
         if (taxa > 0) addValor('Taxa de entrega:', TropicalCore.fmtBRL(taxa));
         addValor('TOTAL:', TropicalCore.fmtBRL(totalCupom));
         if (sub > 0 && Math.abs(totalCupom - num(p.total)) > 0.01)
-          add('(total recalculado: subtotal + taxa)');
+          add('(total recalculado: itens - desconto + taxa)');
+        conferenciaPedido(p, db.produtos).slice(0, 4)
+          .forEach(l => add('CONFERIR: ' + l));
         add('Status: ' + statusNorm(p));
       }
       L.push(linha);
@@ -8965,6 +9107,7 @@ YCYI1KrYz2inx2fnI2pBdmUa+aU=
           ${tel ? `<div class="text-xs text-[#8a7a6a] break-all"><i class="fa-solid fa-phone text-amber-400"></i> ${esc(tel)}${telDigitos ? ` • <a class="text-emerald-400 underline tl-link-alvo" target="_blank" rel="noopener" href="https://wa.me/${telDigitos.length <= 11 ? '55' + telDigitos : telDigitos}">WhatsApp</a>` : ''}</div>` : ''}
           <ul class="text-xs text-gray-200 space-y-1 border-y border-white/10 py-2.5">${itensHtml(p)}</ul>
           <div class="flex justify-between text-sm"><span class="text-[#8a7a6a]">Total</span><strong>${esc(TropicalCore.fmtBRL(totalPedido(p)))}</strong></div>
+          ${conferenciaPedidoHtml(p, db.produtos)}
           ${stepperHtml(p)}
           ${routeBoxHtml(p, db.empresa)}
           ${acoesPedidoHtml(p, db)}
@@ -8992,6 +9135,7 @@ YCYI1KrYz2inx2fnI2pBdmUa+aU=
           </div>
           ${trocoInfo(p) ? `<div class="text-[11px] font-bold text-emerald-300">${esc(trocoInfo(p))}</div>` : ''}
           <div class="flex justify-between text-sm"><span class="text-[#8a7a6a]">Total</span><strong>${esc(TropicalCore.fmtBRL(totalPedido(p)))}</strong></div>
+          ${conferenciaPedidoHtml(p, db.produtos)}
           ${stepperHtml(p)}${routeBoxHtml(p, db.empresa)}
           ${acoesPedidoHtml(p, db)}
         </article>
