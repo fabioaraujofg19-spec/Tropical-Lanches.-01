@@ -5061,6 +5061,41 @@ $('btnUsarGPS').addEventListener('click', () => {
   );
 });
 
+/* ===== Anti-spam viavel (seguranca-20261227) =====
+   Limite neste aparelho: 1 pedido a cada 20s e no maximo 5 em 10 min.
+   Nao e barreira contra quem chama a API direto (isso e regra do
+   Firestore/App Check); segura clique repetido e spam pelo proprio
+   site sem travar mesa/familia: a sacola fica e a mensagem diz
+   quanto esperar. */
+const PEDIDOS_RECENTES_KEY = 'tropical_pedidos_recentes_v1';
+function pedidosRecentes() {
+  try {
+    const a = JSON.parse(localStorage.getItem(PEDIDOS_RECENTES_KEY) || '[]');
+    return Array.isArray(a) ? a.filter(x => Number.isFinite(Number(x))) : [];
+  } catch (_) { return []; }
+}
+function esperaAntiSpamPedido(agora) {
+  const t = agora || Date.now();
+  const recentes = pedidosRecentes()
+    .filter(x => t - Number(x) < 10 * 60 * 1000).sort((a, b) => a - b);
+  if (recentes.length >= 5)
+    return Math.ceil((recentes[0] + 10 * 60 * 1000 - t) / 1000);
+  const ultimo = recentes[recentes.length - 1];
+  if (ultimo && t - ultimo < 20000)
+    return Math.ceil((20000 - (t - ultimo)) / 1000);
+  return 0;
+}
+function registrarPedidoRecente() {
+  try {
+    const t = Date.now();
+    const recentes = pedidosRecentes().filter(x => t - Number(x) < 10 * 60 * 1000);
+    recentes.push(t);
+    localStorage.setItem(PEDIDOS_RECENTES_KEY, JSON.stringify(recentes.slice(-5)));
+  } catch (_) {}
+}
+window.__tlAntiSpamPedido = { espera: esperaAntiSpamPedido,
+  registrar: registrarPedidoRecente, chave: PEDIDOS_RECENTES_KEY };
+
 /* ============ Finalizar pedido ============ */
 $('checkoutForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -5094,6 +5129,11 @@ $('checkoutForm').addEventListener('submit', async (e) => {
   const trocoPara = precisaTroco ? parseDinheiroBR($('trocoPara').value) : 0;
 
   if (!itensCongelados.length) { liberar('Adicione ao menos um item.'); return; }
+  const esperaSpam = esperaAntiSpamPedido();
+  if (esperaSpam > 0) {
+    liberar(`Você já fez pedido agora há pouco. Aguarde ${esperaSpam}s para fazer outro — sua sacola continua aqui. Se for urgência, chame a loja no WhatsApp (62) 98491-3598.`);
+    return;
+  }
   if (nome.length < 2) { liberar('Preencha seu nome.'); $('cliNome').focus(); return; }
   if (!telValidoBR(tel)) { liberar('Telefone inválido. Use DDD + número, ex.: (62) 98491-3598.'); $('cliTel').focus(); return; }
   if (mod === 'Entrega' && end.length < 8) { liberar('Informe o endereço de entrega completo.'); $('cliEndereco').focus(); return; }
@@ -5193,6 +5233,10 @@ $('checkoutForm').addEventListener('submit', async (e) => {
       ? (() => { const t = parseDinheiroBR(db.empresa.taxaEntrega); return Number.isFinite(t) && t > 0 ? t : 0; })()
       : 0);
   const total = Math.max(0, sub - descontoTotal) + taxa;
+  if (sub > 10000 || total > 10000) {
+    liberar('Pedido acima de R$ 10.000,00: para encomenda grande, confirme direto com a loja no WhatsApp (62) 98491-3598. Sua sacola continua aqui.');
+    return;
+  }
   if (precisaTroco && (!Number.isFinite(trocoPara) || trocoPara < total)) {
     liberar(`Troco para quanto? O valor precisa ser maior ou igual ao total (${TropicalCore.fmtBRL(total)}).`);
     $('trocoPara').focus(); return;
@@ -5242,6 +5286,7 @@ $('checkoutForm').addEventListener('submit', async (e) => {
     liberar('Não consegui salvar seu pedido neste aparelho (armazenamento cheio?). Sua sacola continua aqui — libere espaço ou peça pelo WhatsApp (62) 98491-3598.');
     return;
   }
+  registrarPedidoRecente();
   flushEnvioPendente();
   /* Cupom nao reaplica sozinho no proximo pedido: valida de novo. */
   if (window.TLConselho && window.TLConselho.limparCupomAposPedido)
